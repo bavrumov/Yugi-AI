@@ -16,6 +16,19 @@ export const sanitizeInput = (input: string) => {
         .trim();
 };
 
+export const MAX_QUERY_LENGTH = 250;
+
+// Server-side check for requests that skip the form (direct POST or ?q=)
+export const getQueryError = (query: unknown): string | null => {
+    if (typeof query !== 'string' || !query.trim()) {
+        return 'Please enter a valid query.';
+    }
+    if (query.trim().length > MAX_QUERY_LENGTH) {
+        return `Query must be under ${MAX_QUERY_LENGTH} characters.`;
+    }
+    return null;
+};
+
 //  Profanity filter and helper method
 const filter = new Filter(); 
 

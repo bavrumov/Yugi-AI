@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDummyJudgeRuling, getJudgeRuling } from '@/lib/ai';
-import { isProdEnv } from '@/lib/util';
+import { getQueryError, isProdEnv } from '@/lib/util';
 import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
 
 export const maxDuration = 60;
@@ -17,9 +17,10 @@ export async function POST(request: NextRequest) {
 
     const { query } = await request.json();
 
-    if (!query || typeof query !== 'string') {
+    const queryError = getQueryError(query);
+    if (queryError) {
       return NextResponse.json(
-        { error: 'Invalid query parameter' },
+        { error: queryError },
         { status: 400 }
       );
     }

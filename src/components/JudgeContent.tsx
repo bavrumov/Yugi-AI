@@ -14,25 +14,26 @@ export default function JudgeContent() {
   const [streamingText, setStreamingText] = useState('');
   const [stages, setStages] = useState<Stage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  // True until the whole answer has arrived; isLoading ends at the first stage event
+  const [isBusy, setIsBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const queryParam = searchParams.get('q');
     if (!queryParam) return;
     setQuery(queryParam);
-    const controller = new AbortController();
-    fetchStreamingRuling(queryParam, controller.signal);
-    return () => controller.abort();
+    fetchStreamingRuling(queryParam);
+    return () => abortRef.current?.abort();
   }, [searchParams]);
 
-  const fetchStreamingRuling = async (queryText: string, signal?: AbortSignal) => {
+  const fetchStreamingRuling = async (queryText: string) => {
     // Cancel any in-flight request before starting a new one
     abortRef.current?.abort();
-    const controller = signal ? null : new AbortController();
-    if (controller) abortRef.current = controller;
-    const effectiveSignal = signal ?? controller!.signal;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setIsLoading(true);
+    setIsBusy(true);
     setCannedResponse('');
     setStreamingText('');
     setStages([]);
@@ -42,9 +43,15 @@ export default function JudgeContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: queryText }),
-        signal: effectiveSignal,
+        signal: controller.signal,
       });
 
+      if (res.status === 400 || res.status === 429) {
+        const { error } = await res.json();
+        setCannedResponse(error);
+        setIsLoading(false);
+        return;
+      }
       if (!res.ok || !res.body) throw new Error('Failed to fetch ruling');
 
       const reader = res.body.getReader();
@@ -104,15 +111,22 @@ export default function JudgeContent() {
       console.error('Error:', error);
       setCannedResponse('Sorry, there was an error processing your request.');
       setIsLoading(false);
+    } finally {
+      // A newer request may have replaced this one; leave its busy state alone
+      if (abortRef.current === controller) setIsBusy(false);
     }
   };
 
   const handleSubmit = async (queryText: string) => {
     setQuery(queryText);
+    // A new ?q= triggers the effect above, so only fetch here when the URL won't change
+    if (searchParams.get('q') === queryText) {
+      await fetchStreamingRuling(queryText);
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.set('q', queryText);
     window.history.pushState({}, '', url);
-    await fetchStreamingRuling(queryText, undefined);
   };
 
   const hasResponse = Boolean(cannedResponse || streamingText || stages.length > 0);
@@ -121,7 +135,7 @@ export default function JudgeContent() {
     <div className="w-full max-w-2xl mb-8">
       <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
         <h2 className="text-2xl font-semibold mb-4">Ask the Judge</h2>
-        <QueryForm onSubmit={handleSubmit} isLoading={isLoading} initialQuery={query} />
+        <QueryForm onSubmit={handleSubmit} isLoading={isBusy} initialQuery={query} />
       </div>
       {(isLoading || hasResponse) && <div className="h-8"></div>}
       {(isLoading || hasResponse) && (
