@@ -17,7 +17,7 @@ Every ruling query goes through two Bedrock calls before the final response:
 
 1. **Extraction (Haiku)** — `extractCardNames(query)` sends the raw query to `CARD_EXTRACTION_MODEL` (Claude Haiku 4.5) with `CARD_EXTRACTION_PROMPT`. Returns a JSON array of canonical card names. The response may arrive wrapped in markdown fences (` ```json ``` `) even when the prompt forbids it — these are stripped before `JSON.parse`.
 
-2. **Card context fetch** — `fetchMultipleCardTexts(cardNames)` hits the YGOPRODeck API (`https://db.ygoprodeck.com/api/v7/cardinfo.php`) for each card name. Falls back to a fuzzy `fname=` search if exact match fails. Returns a formatted string injected into the main system prompt.
+2. **Card context fetch** — `fetchMultipleCardTexts(cardNames)` hits the YGOPRODeck API (`https://db.ygoprodeck.com/api/v7/cardinfo.php`) for each card name. Falls back to a fuzzy `fname=` search if exact match fails, then to the name's first word, accepted only if the player typed it and exactly one card matches and starts with it. Returns a formatted string injected into the main system prompt.
 
 3. **Ruling (main model)** — `getJudgeRuling(query)` calls the model set by `AI_MODEL` with the augmented system prompt and returns the text response.
 

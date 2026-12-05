@@ -11,7 +11,7 @@ import {
 } from "./constants";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { fetchMultipleCardTexts } from "./ygoprodeck";
-import { isClaudeModel, isDeepseekModel, isGeminiModel } from "./util";
+import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
 
 export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_3_1;
 
@@ -84,25 +84,23 @@ const extractResponseText = (modelId: string, responseBody: any) => {
   }
 };
 
-// Four cases for the four default questions, which will respond with the four constant responses
+// The four default questions on the home page are answered with constant responses
+const CONSTANT_RESPONSES = new Map(
+  [
+    ["How do I pendulum summon?", PENDULUM_RESPONSE],
+    ["Ash Blossom vs Called by the Grave timing", ASH_RESPONSE],
+    ["Can I chain Solemn Strike to a monster effect?", SOLEMN_RESPONSE],
+    ["Does Mirrorjade's destruction effect trigger when Traptrix Pudica's effect banishes it from the field?", MIRRORJADE_RESPONSE],
+  ].map(([question, response]) => [normalizeQuestion(question), response])
+);
+
 const getConstantResponse = (query: string): string => {
-  if (query === "How do I pendulum summon?") {
-    return PENDULUM_RESPONSE;
-  }
-  if (query === "Ash Blossom vs Called by the Grave timing") {
-    return ASH_RESPONSE;
-  }
-  if (query === "Can I chain Solemn Strike to a monster effect?") {
-    return SOLEMN_RESPONSE;
-  }
-  if (query === "Does Mirrorjade's destruction effect trigger when Traptrix Pudica's effect banishes it from the field?") {
-    return MIRRORJADE_RESPONSE;
-  }
-  return "";
+  return CONSTANT_RESPONSES.get(normalizeQuestion(query)) ?? "";
 };
 
 // Stage 1: Extract canonical card names from the user query via Haiku
-export async function extractCardNames(query: string): Promise<string[]> {
+// Returns null when extraction itself fails, as opposed to finding no cards
+export async function extractCardNames(query: string): Promise<string[] | null> {
   try {
     const payload = JSON.stringify({
       anthropic_version: "bedrock-2023-05-31",
@@ -124,12 +122,12 @@ export async function extractCardNames(query: string): Promise<string[]> {
     const raw = JSON.parse(responseBody).content[0].text.trim();
     const text = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
     const cardNames = JSON.parse(text);
-    const result = Array.isArray(cardNames) ? cardNames : [];
-    console.log("Extracted card names:", result);
-    return result;
+    if (!Array.isArray(cardNames)) return null;
+    console.log("Extracted card names:", cardNames);
+    return cardNames;
   } catch (error) {
     console.error("Error extracting card names:", error);
-    return []; // Graceful fallback — ruling call proceeds without injection
+    return null; // Graceful fallback — ruling call proceeds without injection
   }
 }
 
@@ -146,7 +144,7 @@ export async function getJudgeRuling(query: string): Promise<string> {
     const cardNames = await extractCardNames(query);
 
     // Stage 2: Fetch card text from YGOPRODeck (parallel)
-    const cardContext = await fetchMultipleCardTexts(cardNames);
+    const { context: cardContext } = await fetchMultipleCardTexts(cardNames ?? [], query);
 
     // Stage 3: Build augmented system prompt and call Sonnet
     const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
@@ -192,7 +190,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
   }
 
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-  const cacheKey = rulingCacheKey(modelId, JUDGE_SYSTEM_PROMPT, query);
+  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT], query);
   const cachedRuling = await getCachedRuling(cacheKey);
   if (cachedRuling) {
     console.log('[judge-stream] cache hit');
@@ -204,13 +202,14 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
   try {
     yield { type: 'stage', stage: 'parse_query', message: 'Understanding question...' };
 
-    const cardNames = await extractCardNames(query);
+    const extractedNames = await extractCardNames(query);
+    const cardNames = extractedNames ?? [];
     const cardMsg = cardNames.length > 0
       ? `Detected ${cardNames.length} card${cardNames.length !== 1 ? 's' : ''}...`
       : 'Parsing card context...';
     yield { type: 'stage', stage: 'extract_cards', message: cardMsg };
 
-    const cardContext = await fetchMultipleCardTexts(cardNames);
+    const { context: cardContext, missing } = await fetchMultipleCardTexts(cardNames, query);
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
     const augmentedSystemPrompt = cardContext
@@ -294,10 +293,11 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
       }
     }
 
-    // Only cache answers that finished normally, and not ones where the card text lookup came up empty
+    // Only cache answers that finished normally and had the text of every detected card
     const finished = stopReason === 'stop' || stopReason === 'end_turn';
-    const missingCardText = cardNames.length > 0 && !cardContext;
-    if (finished && !missingCardText && ruling.trim()) {
+    const hasAllCardText = extractedNames !== null && missing.length === 0;
+    if (!hasAllCardText) console.warn('[judge-stream] not caching, missing card text:', missing);
+    if (finished && hasAllCardText && ruling.trim()) {
       await setCachedRuling(cacheKey, ruling.trim());
     }
 

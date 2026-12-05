@@ -9,10 +9,21 @@ const ENV = {
     DEV: "DEV"
 };
 
-// Remove potentially harmful characters from user input
+// Remove potentially harmful characters from user input.
+// Apostrophes and quotes stay: card names need them ("Mirrorjade's", "Maxx \"C\"").
 export const sanitizeInput = (input: string) => {
     return input
-        .replace(/[<>;"']/g, '') 
+        .replace(/[<>;]/g, '')
+        .trim();
+};
+
+// For comparing questions regardless of punctuation, capitals and spacing.
+// Only punctuation and symbols are dropped, so non-English text is kept.
+export const normalizeQuestion = (input: string): string => {
+    return input
+        .toLowerCase()
+        .replace(new RegExp('[\\p{P}\\p{S}]', 'gu'), '')
+        .replace(/\s+/g, ' ')
         .trim();
 };
 
