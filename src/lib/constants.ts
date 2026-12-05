@@ -1,4 +1,5 @@
 export const APP_NAME = "YugiAI";
+export const REPO_URL = "https://github.com/bavrumov/Yugi-AI";
 
 export const CARD_EXTRACTION_MODEL = "us.anthropic.claude-haiku-4-5-20251001-v1:0";
 

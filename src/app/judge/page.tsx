@@ -9,7 +9,7 @@ export default function JudgePage() {
     <>
       <Link 
         href="/"
-        className="self-start mb-6 flex items-center text-blue-600 dark:text-blue-400 hover:underline"
+        className="self-start mt-2 sm:mt-0 mb-6 flex items-center text-blue-600 dark:text-blue-400 hover:underline"
       >
         <span className="mr-1">←</span> Back to Home
       </Link>

@@ -2,7 +2,7 @@
 
 ## Project overview
 
-YugiAI is a Next.js 15 (App Router) application that provides AI-powered Yu-Gi-Oh! TCG rulings and deck-building analytics. It has two main features:
+YugiAI is a Next.js 16 (App Router) application that provides AI-powered Yu-Gi-Oh! TCG rulings and deck-building analytics. It has two main features:
 
 - **Judge** (`/judge`) — ask a ruling question, get a judge-quality answer backed by real card text
 - **Opening Hand Calculator** (`/calculator`) — hypergeometric probability charts for starters and bricks
@@ -84,7 +84,7 @@ Model selection is controlled by the `AI_MODEL` environment variable. Detection 
 
 - **Never commit to `main`/`master`.** Always create a feature branch first.
 - Branch naming: `fix/`, `feat/`, `chore/` prefix + kebab-case description.
-- After every `gh pr merge`, post a comment: `Merged by Claude Code — model: **claude-sonnet-4-6** — <date EST>`.
+- After every `gh pr merge`, post a comment: `Merged by Claude Code — model: **<model ID you are currently running as>** — <date EST>`.
 - UI changes: run `/front-end-checkout` (cloudflared tunnel for visual review) before opening a PR.
 
 ---
