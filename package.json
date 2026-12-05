@@ -5,7 +5,8 @@
     "scripts": {
         "dev": "next dev",
         "build": "next build",
-        "start": "next start"
+        "start": "next start",
+        "test:prompts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/prompt-regression.mjs"
     },
     "dependencies": {
         "@aws-sdk/client-bedrock-runtime": "^3.515.0",

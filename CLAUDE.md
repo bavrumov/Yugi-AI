@@ -80,6 +80,12 @@ Model selection is controlled by the `AI_MODEL` environment variable. Detection 
 
 ---
 
+## Prompt regression cases
+
+After changing a prompt, the card lookup or the model, run `npm run test:prompts` (add `-- --rulings` for full answers). Cases live in `tests/prompt-regression.md`; add one for every card-name or ruling bug fixed. It calls Bedrock, so it is not free.
+
+---
+
 ## Branch and PR workflow
 
 - **Never commit to `main`/`master`.** Always create a feature branch first.

@@ -17,7 +17,6 @@ Common shorthand examples (non-exhaustive):
 - "Crossout" = "Crossout Designator"
 - "Droll" = "Droll & Lock Bird"
 - "Goth Mommy" = "Underworld Goddess of the Closed World"
-- "Mirrorjade" = "Mirrorjade the Iceblade Dragon"
 
 Return ONLY a valid JSON array of canonical card name strings. No explanation, no markdown, no preamble.
 Example output: ["Infinite Impermanence", "Evilswarm Castor"]

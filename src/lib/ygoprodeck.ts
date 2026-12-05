@@ -8,6 +8,13 @@ interface YGOApiResponse {
   data: YGOCard[];
 }
 
+// Nicknames the card database would resolve to the wrong card. Whole names only, so
+// "Albaz the Ashen" and "Ayers Rock Sunrise" are unaffected. Costs no prompt tokens.
+const NICKNAMES: Record<string, string> = {
+  albaz: "Fallen of Albaz",
+  sunrise: "Elemental HERO Sunrise",
+};
+
 // "name" is an exact match, "fname" a partial one. No match comes back as an empty list.
 async function searchCards(param: "name" | "fname", value: string): Promise<YGOCard[]> {
   const res = await fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?${param}=${encodeURIComponent(value)}`);
@@ -33,9 +40,10 @@ async function findByFirstWord(cardName: string, query: string): Promise<YGOCard
 
 export async function fetchCardText(cardName: string, query: string): Promise<string | null> {
   try {
-    // Try exact match first, then partial, then the first word on its own
+    // Try a known nickname or exact match first, then partial, then the first word on its own
+    const exactName = NICKNAMES[cardName.toLowerCase()] ?? cardName;
     const card =
-      (await searchCards("name", cardName))[0] ??
+      (await searchCards("name", exactName))[0] ??
       (await searchCards("fname", cardName))[0] ??
       (await findByFirstWord(cardName, query));
 

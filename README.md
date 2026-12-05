@@ -199,6 +199,12 @@ If these env vars aren't set, rate limiting **fails open** (requests are allowed
 
 ---
 
+## Prompt regression cases
+
+`npm run test:prompts` checks that known questions still reach the right cards. Run it after changing a prompt, the card lookup or the model; cases are listed in [tests/prompt-regression.md](./tests/prompt-regression.md). It uses the AWS credentials in `.env.local` and costs a few cents at most.
+
+---
+
 ## What is stored in Upstash
 
 The app uses one Upstash Redis database for two things. Nothing else is written to it.
