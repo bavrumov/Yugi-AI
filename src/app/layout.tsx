@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import { APP_NAME, APP_DESCRIPTION } from "@/lib/constants";
 import MillenniumBackground from "@/components/MillenniumBackground";
 import ThemeToggle from "@/components/ThemeToggle";
+import GitHubLink from "@/components/GitHubLink";
 import ThemeProviderWrapper from "@/components/ThemeProviderWrapper"; // Import the client-side ThemeProvider
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/next"
@@ -45,6 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${inter.className} bg-gray-50 dark:bg-gray-900 min-h-screen`}>
         <ThemeProviderWrapper>
           <MillenniumBackground />
+          <div className="fixed top-4 left-4 z-50">
+            <GitHubLink />
+          </div>
           <div className="fixed top-4 right-4 z-50">
             <ThemeToggle />
           </div>

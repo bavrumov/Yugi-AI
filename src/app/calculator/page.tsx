@@ -9,7 +9,7 @@ export const metadata = {
 export default function CalculatorPage() {
   return (
     <>
-      <div className="self-start w-full flex items-center justify-between mb-6">
+      <div className="self-start w-full flex items-center justify-between mt-2 sm:mt-0 mb-6">
         <Link
           href="/"
           className="flex items-center text-blue-600 dark:text-blue-400 hover:underline"
