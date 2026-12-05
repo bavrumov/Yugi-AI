@@ -33,3 +33,6 @@ design-docs/
 testing-screenshots/
 .vercel
 .env*
+
+# Local notes: investigations, research, milestones (contains user queries)
+notes/

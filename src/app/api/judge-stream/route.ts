@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { streamJudgeRuling } from '@/lib/ai';
 import { checkRateLimit, getClientIp } from '@/lib/ratelimit';
+import { getQueryError } from '@/lib/util';
 
 export const maxDuration = 60;
 
@@ -13,8 +14,9 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const query: unknown = body?.query;
 
-  if (typeof query !== 'string' || !query) {
-    return new Response(JSON.stringify({ error: 'Invalid query parameter' }), { status: 400 });
+  const queryError = getQueryError(query);
+  if (queryError) {
+    return new Response(JSON.stringify({ error: queryError }), { status: 400 });
   }
 
   const encoder = new TextEncoder();
@@ -22,7 +24,7 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        for await (const event of streamJudgeRuling(query)) {
+        for await (const event of streamJudgeRuling((query as string).trim())) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         }
       } catch (error) {

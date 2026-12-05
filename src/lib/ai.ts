@@ -9,6 +9,7 @@ import {
   PENDULUM_RESPONSE,
   SOLEMN_RESPONSE,
 } from "./constants";
+import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { fetchMultipleCardTexts } from "./ygoprodeck";
 import { isClaudeModel, isDeepseekModel, isGeminiModel } from "./util";
 
@@ -190,6 +191,16 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
     return;
   }
 
+  const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
+  const cacheKey = rulingCacheKey(modelId, JUDGE_SYSTEM_PROMPT, query);
+  const cachedRuling = await getCachedRuling(cacheKey);
+  if (cachedRuling) {
+    console.log('[judge-stream] cache hit');
+    yield { type: 'token', content: cachedRuling };
+    yield { type: 'complete' };
+    return;
+  }
+
   try {
     yield { type: 'stage', stage: 'parse_query', message: 'Understanding question...' };
 
@@ -202,7 +213,6 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
     const cardContext = await fetchMultipleCardTexts(cardNames);
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
-    const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
     const augmentedSystemPrompt = cardContext
       ? `${JUDGE_SYSTEM_PROMPT}\n\n${cardContext}`
       : JUDGE_SYSTEM_PROMPT;
@@ -227,6 +237,9 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
     let inThinkBlock = isDeepseekModel();
     let thinkBuffer = '';
     let firstChunk = true;
+    // Collected for the cache
+    let ruling = '';
+    let stopReason: string | null = null;
 
     for await (const event of streamResponse.body!) {
       if (!('chunk' in event) || !event.chunk?.bytes) continue;
@@ -240,6 +253,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
           console.log('[judge-stream] first chunk:', JSON.stringify(parsed).slice(0, 200));
           firstChunk = false;
         }
+        stopReason = parsed.choices?.[0]?.stop_reason ?? parsed.delta?.stop_reason ?? stopReason;
         if (isClaudeModel()) {
           if (parsed.type === 'content_block_delta' && parsed.delta?.type === 'text_delta') {
             token = parsed.delta.text;
@@ -256,6 +270,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
       if (token === null || token === '') continue;
 
       if (!inThinkBlock) {
+        ruling += token;
         yield { type: 'token', content: token };
       } else {
         // Buffer until </think> tag is fully received
@@ -264,15 +279,26 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
         if (closeIdx !== -1) {
           inThinkBlock = false;
           const remaining = thinkBuffer.substring(closeIdx + '</think>'.length).replace(/^\n+/, '');
-          if (remaining) yield { type: 'token', content: remaining };
+          if (remaining) {
+            ruling += remaining;
+            yield { type: 'token', content: remaining };
+          }
           thinkBuffer = '';
         } else if (thinkBuffer.length > 50 && !thinkBuffer.startsWith('<think>')) {
           // No think block present — emit buffered content directly
           inThinkBlock = false;
+          ruling += thinkBuffer;
           yield { type: 'token', content: thinkBuffer };
           thinkBuffer = '';
         }
       }
+    }
+
+    // Only cache answers that finished normally, and not ones where the card text lookup came up empty
+    const finished = stopReason === 'stop' || stopReason === 'end_turn';
+    const missingCardText = cardNames.length > 0 && !cardContext;
+    if (finished && !missingCardText && ruling.trim()) {
+      await setCachedRuling(cacheKey, ruling.trim());
     }
 
     yield { type: 'complete' };
