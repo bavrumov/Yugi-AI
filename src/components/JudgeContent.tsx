@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import QueryForm from '@/components/QueryForm';
 import AnimatedResponse from '@/components/AnimatedResponse';
 import StageIndicator, { Stage } from '@/components/StageIndicator';
+import CardList, { DetectedCards } from '@/components/CardList';
 import { renderWithBold } from '@/lib/renderWithBold';
 
 export default function JudgeContent() {
@@ -13,6 +14,7 @@ export default function JudgeContent() {
   const [cannedResponse, setCannedResponse] = useState('');
   const [streamingText, setStreamingText] = useState('');
   const [stages, setStages] = useState<Stage[]>([]);
+  const [detected, setDetected] = useState<DetectedCards | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // True until the whole answer has arrived; isLoading ends at the first stage event
   const [isBusy, setIsBusy] = useState(false);
@@ -37,6 +39,7 @@ export default function JudgeContent() {
     setCannedResponse('');
     setStreamingText('');
     setStages([]);
+    setDetected(null);
 
     try {
       const res = await fetch('/api/judge-stream', {
@@ -81,6 +84,8 @@ export default function JudgeContent() {
                 );
                 return [...updated, { id: event.stage, message: event.message, status: 'active' as const }];
               });
+            } else if (event.type === 'cards') {
+              setDetected({ cards: event.cards, missing: event.missing });
             } else if (event.type === 'token') {
               setIsLoading(false);
               if (!hasStages) {
@@ -147,12 +152,20 @@ export default function JudgeContent() {
               <div className="h-4 bg-gray-300 dark:bg-gray-700 rounded w-5/6"></div>
             </div>
           ) : cannedResponse ? (
-            <AnimatedResponse response={cannedResponse} />
+            <>
+              {/* Cached answers skip the progress steps but still show their cards */}
+              {detected && (
+                <div className="relative z-20 mb-4 bg-white/80 dark:bg-gray-800/80 rounded-lg p-4 shadow-md backdrop-blur-sm">
+                  <CardList {...detected} />
+                </div>
+              )}
+              <AnimatedResponse response={cannedResponse} />
+            </>
           ) : (
             <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
               {stages.length > 0 && (
                 <div className={streamingText ? 'mb-4 pb-4 border-b border-gray-200 dark:border-gray-700' : ''}>
-                  <StageIndicator stages={stages} />
+                  <StageIndicator stages={stages} detected={detected} />
                 </div>
               )}
               {streamingText && (

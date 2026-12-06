@@ -1,8 +1,15 @@
 import { createHash } from "crypto";
 import { redis } from "./redis";
+import type { YGOCard } from "./ygoprodeck";
 
 const TTL_SECONDS = 60 * 60 * 24; // 1 day
-const PREFIX = "yugiai:ruling:v2:"; // bump to retire every cached answer
+const PREFIX = "yugiai:ruling:v3:"; // bump to retire every cached answer
+
+// The cards are kept so a cached answer can still show what it was based on
+export interface CachedRuling {
+  ruling: string;
+  cards: YGOCard[];
+}
 
 // Exact-match only. Model and prompts are part of the key, so changing any of them
 // stops old answers from being served.
@@ -15,20 +22,20 @@ export function rulingCacheKey(modelId: string, prompts: string[], query: string
 }
 
 // Cache failures never block a ruling.
-export async function getCachedRuling(key: string): Promise<string | null> {
+export async function getCachedRuling(key: string): Promise<CachedRuling | null> {
   if (!redis) return null;
   try {
-    return await redis.get<string>(key);
+    return await redis.get<CachedRuling>(key);
   } catch (error) {
     console.error("Ruling cache read failed:", error);
     return null;
   }
 }
 
-export async function setCachedRuling(key: string, ruling: string): Promise<void> {
+export async function setCachedRuling(key: string, value: CachedRuling): Promise<void> {
   if (!redis) return;
   try {
-    await redis.set(key, ruling, { ex: TTL_SECONDS });
+    await redis.set(key, value, { ex: TTL_SECONDS });
   } catch (error) {
     console.error("Ruling cache write failed:", error);
   }
