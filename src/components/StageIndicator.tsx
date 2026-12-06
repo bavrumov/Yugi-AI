@@ -2,6 +2,8 @@
 
 import { Fragment } from 'react';
 import CardList, { DetectedCards } from '@/components/CardList';
+import { useT } from '@/components/LanguageProvider';
+import type { TranslationKey } from '@/lib/translations';
 
 export interface Stage {
   id: string;
@@ -14,7 +16,26 @@ interface StageIndicatorProps {
   detected?: DetectedCards | null;
 }
 
+const STAGE_KEYS: Record<string, TranslationKey> = {
+  parse_query: 'stageParse',
+  fetch_cards: 'stageFetch',
+  reasoning: 'stageReasoning',
+  generate: 'stageGenerate',
+};
+
 export default function StageIndicator({ stages, detected }: StageIndicatorProps) {
+  const t = useT();
+
+  // The server sends English; the step id picks the translation. Unknown ids keep the server text.
+  const label = (stage: Stage) => {
+    if (stage.id === 'extract_cards') {
+      const count = stage.message.match(/\d+/);
+      return count ? t('stageDetected', { n: Number(count[0]) }) : t('stageParsing');
+    }
+    const key = STAGE_KEYS[stage.id];
+    return key ? t(key) : stage.message;
+  };
+
   return (
     <div className="space-y-1.5">
       {stages.map((stage) => (
@@ -31,7 +52,7 @@ export default function StageIndicator({ stages, detected }: StageIndicatorProps
             ) : (
               <span className="inline-block w-2 h-2 rounded-full bg-yellow-500 dark:bg-yellow-400 animate-pulse shrink-0 ml-0.5" />
             )}
-            <span>{stage.message}</span>
+            <span>{label(stage)}</span>
           </div>
           {stage.id === 'extract_cards' && detected && (
             <div className="pl-5">

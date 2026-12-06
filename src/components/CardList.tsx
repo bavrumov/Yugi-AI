@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/components/LanguageProvider';
 import type { YGOCard } from '@/lib/ygoprodeck';
 
 export interface DetectedCards {
@@ -10,6 +11,7 @@ export interface DetectedCards {
 
 // Names of the cards a ruling is based on. Hover (mouse) or tap shows the card text.
 export default function CardList({ cards, missing }: DetectedCards) {
+  const t = useT();
   const [openName, setOpenName] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   // Touch screens also fire hover-like events, so remember what kind of press it was
@@ -62,7 +64,7 @@ export default function CardList({ cards, missing }: DetectedCards) {
             key={`missing-${name}`}
             className="rounded-full border border-dashed border-gray-300 dark:border-gray-600 px-3 py-1 text-sm text-gray-500 dark:text-gray-400"
           >
-            {name} (no card text found)
+            {t('cardNoText', { name })}
           </li>
         ))}
       </ul>

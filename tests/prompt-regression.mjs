@@ -1,4 +1,6 @@
-// Runs the cases in prompt-regression.md. Usage: npm run test:prompts [-- --rulings]
+// Runs the cases in prompt-regression.md. Usage: npm run test:prompts [-- --rulings | --full]
+// Light (default): card names, lookup, cache. --rulings adds the full rulings. --full (for minor versions)
+// adds the rulings and the non-English answers too. Both read answers from the local dev server.
 // Imports the app's TypeScript directly, which needs Node 22.18 or newer.
 import { readFileSync } from 'node:fs';
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
@@ -66,19 +68,29 @@ for (const [card, question, expected] of table('Cache safeguard')) {
   report(`${card} / ${question}`, isMentioned(card, question) ? 'yes' : 'no', expected);
 }
 
-if (process.argv.includes('--rulings')) {
-  const url = process.env.JUDGE_URL || 'http://localhost:3005';
-  for (const [question, expected] of table('Rulings')) {
-    const res = await fetch(`${url}/api/judge-stream`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: question }),
-    });
-    const events = (await res.text()).split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)));
-    const answer = events.map((e) => e.content ?? (e.type === 'error' ? e.message : '')).join('').trim();
-    const source = events.some((e) => e.type === 'stage') ? 'fresh' : 'cached or pre-filled';
-    console.log(`\n=== ${question}\nShould say: ${expected}\n(${source}, HTTP ${res.status})\n${answer}`);
-  }
+const full = process.argv.includes('--full');
+const url = process.env.JUDGE_URL || 'http://localhost:3005';
+
+// Prints the answer for a person to read; rulings vary, so these are not pass/fail
+const ask = async (question, expected, lang) => {
+  const res = await fetch(`${url}/api/judge-stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: question, ...(lang && { lang }) }),
+  });
+  const events = (await res.text()).split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)));
+  const answer = events.map((e) => e.content ?? (e.type === 'error' ? e.message : '')).join('').trim();
+  const source = events.some((e) => e.type === 'stage') ? 'fresh' : 'cached or pre-filled';
+  console.log(`\n=== ${question}${lang ? ` [${lang}]` : ''}\nShould say: ${expected}\n(${source}, HTTP ${res.status})\n${answer}`);
+};
+
+if (full || process.argv.includes('--rulings')) {
+  for (const [question, expected] of table('Rulings')) await ask(question, expected);
+}
+
+if (full) {
+  console.log('\nLanguages (read each answer: right language, card names in English, same ruling as English)');
+  for (const [question, lang, expected] of table('Languages')) await ask(question, expected, lang);
 }
 
 console.log(`\n${failures} failure(s)`);

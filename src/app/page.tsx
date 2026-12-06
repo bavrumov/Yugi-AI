@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { APP_NAME } from '@/lib/constants';
 import HomeQueryForm from '@/components/HomeQueryForm';
+import T from '@/components/T';
 
 export const dynamic = 'force-static';
 
@@ -9,14 +10,14 @@ export default function Home() {
     <>
       <h1 className="text-4xl font-bold mb-2 text-center">{APP_NAME}</h1>
       <p className="text-xl text-gray-600 dark:text-gray-400 mb-8 text-center">
-        Instant Yu-Gi-Oh! TCG rulings at your fingertips
+        <T k="tagline" />
       </p>
 
       <div className="w-full max-w-2xl mb-8">
         <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
-          <h2 className="text-2xl font-semibold mb-4">Ask the Judge</h2>
+          <h2 className="text-2xl font-semibold mb-4"><T k="askJudge" /></h2>
           <p className="text-gray-700 dark:text-gray-300 mb-6">
-            Get instant rulings on card interactions, timing, and mechanics. Just type your question below.
+            <T k="intro" />
           </p>
           <HomeQueryForm />
         </div>
@@ -24,7 +25,7 @@ export default function Home() {
 
       <div className="w-full max-w-2xl space-y-4">
         <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
-          <h2 className="text-2xl font-semibold mb-4">Examples</h2>
+          <h2 className="text-2xl font-semibold mb-4"><T k="examples" /></h2>
           <ul className="space-y-2 text-blue-600 dark:text-blue-400">
             <li>
               <Link href="/judge?q=How do I pendulum summon?">
@@ -50,18 +51,18 @@ export default function Home() {
         </div>
 
         <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
-          <h2 className="text-2xl font-semibold mb-2">Deck Tools</h2>
+          <h2 className="text-2xl font-semibold mb-2"><T k="deckTools" /></h2>
           <p className="text-gray-600 dark:text-gray-400 mb-4 text-sm">
-            Math-backed utilities to sharpen your deck building.
+            <T k="deckToolsDesc" />
           </p>
           <Link
             href="/calculator"
             className="flex items-center justify-between rounded-lg px-4 py-3 text-blue-600 dark:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors border border-gray-200 dark:border-gray-700"
           >
             <div>
-              <div className="font-medium">Opening Hand Calculator</div>
+              <div className="font-medium"><T k="handCalc" /></div>
               <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Hypergeometric odds for starters &amp; bricks
+                <T k="handCalcDesc" />
               </div>
             </div>
             <span className="ml-3 shrink-0">→</span>

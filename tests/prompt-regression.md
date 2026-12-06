@@ -5,7 +5,10 @@ Rerun after changing a prompt in `src/lib/constants.ts`, the lookup in `src/lib/
 ```bash
 npm run test:prompts              # card names and lookup (a few cents at most per full run, usually under 2)
 npm run test:prompts -- --rulings # also prints full rulings from the local dev server (about 1¢ each)
+npm run test:prompts:full         # everything above plus the non-English answers (needs the dev server)
 ```
+
+Light (default) for patch releases. Full (`test:prompts:full`) for minor versions and anything that touches the language picker or the ruling prompt.
 
 The script reads the three tables below, so adding a row adds a test. Needs the AWS variables in `.env.local`.
 Card lists are separated by `;`. Use `(none)` when nothing should be found. Order does not matter.
@@ -44,6 +47,7 @@ Question → cards whose text must reach the ruling model. Calls the extraction 
 | dark law vs TTT | Masked HERO Dark Law; Triple Tactics Thrust |
 | Can I Ash TTT? | Triple Tactics Thrust; Ash Blossom & Joyous Spring |
 | Can I Ash Triple Tactics Talent? | Triple Tactics Talent; Ash Blossom & Joyous Spring |
+| Can Ash Blossom negate Maxx C? | Ash Blossom & Joyous Spring; Maxx "C" |
 | Does Solemn Strike stop Apollousa? | Solemn Strike; Apollousa, Bow of the Goddess |
 | Does negating the activation of a continuous trap card send it to grave or set it back facedown? | (none) |
 
@@ -101,4 +105,22 @@ KV_REST_API_URL= KV_REST_API_TOKEN= PORT=3005 npm run dev
 | imperm vs Evilswarm Castor | Castor's extra Normal Summon stays if Imperm is used after a successful summon (GitHub issue #2) |
 | Does Mirrorjade's destruction effect get triggered when Traptrix Pudica's effect banishes it from the field? | Yes, for a Fusion Summoned Mirrorjade removed by the opponent's card; the effect is optional; monsters are destroyed in that End Phase |
 | Dark law vs toon table of contents | The search resolves and the card is added to hand; Masked HERO Dark Law can then banish 1 random card from that hand, and Table of Contents is banished instead of going to the GY |
+| Can Ash Blossom negate Maxx C? | Yes. Ash can be chained to Maxx "C"'s activation because the effect includes drawing (adding from the Deck to the hand), even though the draws only happen later on opponent Special Summons; if negated, no cards are drawn that turn (Yugipedia, Card Rulings: Ash Blossom & Joyous Spring). Also in German, Russian and Spanish with the language set (known to fail in English as of 2026-12-06) |
 | Can Baronne negate Pot of Greed? | Yes, it can negate the activation, once while face-up |
+
+## Languages
+
+Only run by `npm run test:prompts:full`. Read each answer: it is in the chosen language, card names and card text stay in English, and the ruling matches the English one. Needs the dev server with the cache off (see Rulings).
+
+| Question | Language code | A correct answer says |
+|---|---|---|
+| ash blossom vs abyss shark | es | Yes, Ash can negate Abyss Shark's search (same as English), written in Spanish |
+| ash blossom vs abyss shark | de | Same ruling as English, written in German |
+| ash blossom vs abyss shark | ja | Same ruling as English, written in Japanese |
+| ash blossom vs abyss shark | ru | Same ruling as English, written in Russian |
+| ash blossom vs abyss shark | zh | Same ruling as English, written in Simplified Chinese |
+| ash blossom vs abyss shark | ko | Same ruling as English, written in Korean |
+| ash blossom vs abyss shark | pt | Same ruling as English, written in Portuguese |
+| ash blossom vs abyss shark | vi | Same ruling as English, written in Vietnamese |
+| Can I Ash TTT? | fr | Same ruling as English, written in French |
+| Can I Ash TTT? | it | Same ruling as English, written in Italian |

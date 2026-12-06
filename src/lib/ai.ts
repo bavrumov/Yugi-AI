@@ -9,6 +9,7 @@ import {
   PENDULUM_RESPONSE,
   SOLEMN_RESPONSE,
 } from "./constants";
+import { languageInstruction } from "./languages";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { expandNicknames, fetchMultipleCards, YGOCard } from "./ygoprodeck";
 import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
@@ -132,7 +133,7 @@ export async function extractCardNames(query: string): Promise<string[] | null> 
 }
 
 // Get ruling from AI model
-export async function getJudgeRuling(query: string): Promise<string> {
+export async function getJudgeRuling(query: string, lang?: string): Promise<string> {
   // Check if the query matches one of the four default
   const constantResponse = getConstantResponse(query);
   if (constantResponse) {
@@ -149,9 +150,9 @@ export async function getJudgeRuling(query: string): Promise<string> {
 
     // Stage 3: Build augmented system prompt and call Sonnet
     const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-    const augmentedSystemPrompt = cardContext
-      ? `${JUDGE_SYSTEM_PROMPT}\n\n${cardContext}`
-      : JUDGE_SYSTEM_PROMPT;
+    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, languageInstruction(lang)]
+      .filter(Boolean)
+      .join("\n\n");
 
     const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
 
@@ -183,7 +184,7 @@ export type StreamEvent =
   | { type: 'complete' }
   | { type: 'error'; message: string };
 
-export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEvent> {
+export async function* streamJudgeRuling(query: string, lang?: string): AsyncGenerator<StreamEvent> {
   const constantResponse = getConstantResponse(query);
   if (constantResponse) {
     yield { type: 'token', content: constantResponse };
@@ -193,7 +194,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
 
   const question = expandNicknames(query);
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT], question);
+  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT, languageInstruction(lang)].filter(Boolean), question);
   const cached = await getCachedRuling(cacheKey);
   if (cached) {
     console.log('[judge-stream] cache hit');
@@ -217,9 +218,9 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
     if (cards.length > 0 || missing.length > 0) yield { type: 'cards', cards, missing };
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
-    const augmentedSystemPrompt = cardContext
-      ? `${JUDGE_SYSTEM_PROMPT}\n\n${cardContext}`
-      : JUDGE_SYSTEM_PROMPT;
+    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, languageInstruction(lang)]
+      .filter(Boolean)
+      .join("\n\n");
 
     const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
 
