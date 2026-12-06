@@ -6,7 +6,7 @@ interface AnimatedResponseProps {
   speed?: number; // Characters per second
 }
 
-export default function AnimatedResponse({ response, speed = 800 }: AnimatedResponseProps) {
+export default function AnimatedResponse({ response, speed = 250 }: AnimatedResponseProps) {
   const [displayText, setDisplayText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   
@@ -16,27 +16,26 @@ export default function AnimatedResponse({ response, speed = 800 }: AnimatedResp
       return;
     }
     
-    const characters = response.split('');
-
-    // Calculate interval based on desired character per second rate
-    const interval = 1000 / speed;
-    let currentIndex = 0;
-
+    // How much to show follows from the time elapsed, so slow devices and throttled
+    // timers don't slow the typing down (setInterval can't tick faster than ~4ms)
     setIsTyping(true);
     setDisplayText('');
 
-    const timer = setInterval(() => {
-      if (currentIndex < characters.length) {
-        const char = characters[currentIndex];
-        currentIndex++;
-        setDisplayText((prev) => prev + char);
+    let frame = 0;
+    let start: number | null = null;
+    const type = (now: number) => {
+      start ??= now;
+      const length = Math.floor(((now - start) / 1000) * speed);
+      setDisplayText(response.slice(0, length));
+      if (length < response.length) {
+        frame = requestAnimationFrame(type);
       } else {
-        clearInterval(timer);
         setIsTyping(false);
       }
-    }, interval);
-    
-    return () => clearInterval(timer);
+    };
+    frame = requestAnimationFrame(type);
+
+    return () => cancelAnimationFrame(frame);
   }, [response, speed]);
   
   return (

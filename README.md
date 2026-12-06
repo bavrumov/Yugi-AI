@@ -17,6 +17,7 @@ No account. No setup. Just rulings.
 - **Answer cache** — a repeated question is answered from Upstash Redis for 1 day without calling any model (see [What is stored in Upstash](#what-is-stored-in-upstash))
 - **Content filtering** — built-in profanity filtering with a YGO-safe terms allowlist (e.g. "Snatch Steal" is not flagged)
 - **Rate limiting** — server-side, IP-based sliding-window limiter (10 requests/60s) backed by Upstash Redis, enforced on both ruling endpoints regardless of how they're called
+- **See the cards used** — the names of the detected cards appear with the ruling; hover or tap one to read its official text
 - **Dark / light mode** — theme toggle with system preference detection
 - **No account required** — open the app and start asking
 
@@ -212,7 +213,7 @@ The app uses one Upstash Redis database for two things. Nothing else is written 
 | Data | Key | Value | Written when | Expires |
 |---|---|---|---|---|
 | Rate limit counters (`src/lib/ratelimit.ts`) | `yugiai:judge:<IP address>:<time window>` | Request count | Each request to either ruling endpoint | About 2 minutes |
-| Cached rulings (`src/lib/cache.ts`) | `yugiai:ruling:v2:<hash>` | Answer text | A streamed ruling finishes and qualifies (below) | 1 day |
+| Cached rulings (`src/lib/cache.ts`) | `yugiai:ruling:v3:<hash>` | Answer text and the text of the cards it used | A streamed ruling finishes and qualifies (below) | 1 day |
 
 The ruling hash covers the model ID, the ruling and card-extraction prompts, and the question (capitals and extra spaces ignored; punctuation counts), so changing the model or either prompt stops old answers from being served. The question itself is not stored, though an answer may restate it.
 
@@ -242,6 +243,7 @@ src/
 │   ├── sitemap.xml/          # Dynamic sitemap route
 │   └── page.tsx              # Landing page
 ├── components/
+│   ├── CardList              # Detected card names with a hover/tap card-text preview
 │   ├── AnimatedResponse      # Renders streamed ruling tokens as they arrive over SSE
 │   ├── HandCalculator        # Hypergeometric probability UI (Recharts, client-only)
 │   ├── HomeQueryForm         # Landing-page query form; navigates to /judge?q=... on submit

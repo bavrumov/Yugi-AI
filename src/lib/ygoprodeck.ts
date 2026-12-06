@@ -1,4 +1,4 @@
-interface YGOCard {
+export interface YGOCard {
   name: string;
   desc: string;
   type: string;
@@ -54,7 +54,7 @@ export function isMentioned(cardName: string, query: string): boolean {
   );
 }
 
-export async function fetchCardText(cardName: string, query: string): Promise<string | null> {
+async function findCard(cardName: string, query: string): Promise<YGOCard | null> {
   try {
     // Try a known nickname or exact match first, then partial, then the first word on its own
     const exactName = NICKNAMES[cardName.toLowerCase()] ?? cardName;
@@ -63,27 +63,35 @@ export async function fetchCardText(cardName: string, query: string): Promise<st
       (await searchCards("fname", cardName))[0] ??
       (await findByFirstWord(cardName, query));
 
-    if (!card) return null;
-    return `${card.name} (${card.type}): ${card.desc}`;
+    // Keep only what is used; the API returns much more per card
+    return card ? { name: card.name, type: card.type, desc: card.desc } : null;
   } catch (error) {
     console.error(`Error fetching card text for "${cardName}":`, error);
     return null;
   }
 }
 
-// context is the prompt block for the cards found; missing lists the names with no card text;
-// unmentioned lists found cards the question doesn't appear to refer to
-export async function fetchMultipleCardTexts(cardNames: string[], query: string): Promise<{ context: string; missing: string[]; unmentioned: string[] }> {
-  const results = await Promise.all(cardNames.map((name) => fetchCardText(name, query)));
-  const found = results.filter((r): r is string => r !== null);
+const formatCard = (card: YGOCard) => `${card.name} (${card.type}): ${card.desc}`;
+
+export async function fetchCardText(cardName: string, query: string): Promise<string | null> {
+  const card = await findCard(cardName, query);
+  return card ? formatCard(card) : null;
+}
+
+// context is the prompt block for the cards found, cards the same ones as data;
+// missing lists the names with no card text; unmentioned lists found cards the
+// question doesn't appear to refer to
+export async function fetchMultipleCards(cardNames: string[], query: string): Promise<{ context: string; cards: YGOCard[]; missing: string[]; unmentioned: string[] }> {
+  const results = await Promise.all(cardNames.map((name) => findCard(name, query)));
+  const found = results.filter((c): c is YGOCard => c !== null);
+  // Two extracted names can resolve to the same card
+  const cards = found.filter((c, i) => found.findIndex((o) => o.name === c.name) === i);
   const missing = cardNames.filter((_, i) => results[i] === null);
-  const unmentioned = found
-    .map((r) => r.slice(0, r.indexOf(" (")))
-    .filter((name) => !isMentioned(name, query));
+  const unmentioned = cards.map((c) => c.name).filter((name) => !isMentioned(name, query));
 
-  const context = found.length === 0
+  const context = cards.length === 0
     ? ""
-    : `CARD DATA (use as ground truth for this ruling):\n${found.map(c => `- ${c}`).join("\n")}`;
+    : `CARD DATA (use as ground truth for this ruling):\n${cards.map((c) => `- ${formatCard(c)}`).join("\n")}`;
 
-  return { context, missing, unmentioned };
+  return { context, cards, missing, unmentioned };
 }
