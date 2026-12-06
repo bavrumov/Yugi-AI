@@ -15,6 +15,17 @@ const NICKNAMES: Record<string, string> = {
   sunrise: "Elemental HERO Sunrise",
 };
 
+// Nicknames the extractor can't read, so they are spelled out inside the question before any
+// model sees it. A lookup alias is too late: "Dark Law" gets swapped for unrelated real cards.
+// Only for names that can't mean anything else.
+const QUESTION_NICKNAMES: [RegExp, string][] = [
+  [/\b(?:(?:masked|m)[\s-]*(?:hero[\s-]*)?)?dark[\s-]?law\b/gi, "Masked HERO Dark Law"],
+];
+
+export function expandNicknames(query: string): string {
+  return QUESTION_NICKNAMES.reduce((text, [pattern, name]) => text.replace(pattern, name), query);
+}
+
 // "name" is an exact match, "fname" a partial one. No match comes back as an empty list.
 async function searchCards(param: "name" | "fname", value: string): Promise<YGOCard[]> {
   const res = await fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?${param}=${encodeURIComponent(value)}`);

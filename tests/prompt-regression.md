@@ -34,6 +34,13 @@ Question → cards whose text must reach the ruling model. Calls the extraction 
 | Called by vs Droll timing | Called by the Grave; Droll & Lock Bird |
 | Does Crossout work on Goth Mommy? | Crossout Designator; Underworld Goddess of the Closed World |
 | Can I use Maxx "C" against Snake-Eye Ash? | Maxx "C"; Snake-Eye Ash |
+| Dark law vs toon table of contents | Masked HERO Dark Law; Toon Table of Contents |
+| darklaw vs ash | Masked HERO Dark Law; Ash Blossom & Joyous Spring |
+| does dark law stop called by | Masked HERO Dark Law; Called by the Grave |
+| Can I use Maxx C when they have Dark Law? | Maxx "C"; Masked HERO Dark Law |
+| Does Dark Law banish cards sent by Ash? | Masked HERO Dark Law; Ash Blossom & Joyous Spring |
+| can they search under dark law | Masked HERO Dark Law |
+| mhero dark law vs pot of desires | Masked HERO Dark Law; Pot of Desires |
 | Does Solemn Strike stop Apollousa? | Solemn Strike; Apollousa, Bow of the Goddess |
 | Does negating the activation of a continuous trap card send it to grave or set it back facedown? | (none) |
 
@@ -90,4 +97,5 @@ KV_REST_API_URL= KV_REST_API_TOKEN= PORT=3005 npm run dev
 |---|---|
 | imperm vs Evilswarm Castor | Castor's extra Normal Summon stays if Imperm is used after a successful summon (GitHub issue #2) |
 | Does Mirrorjade's destruction effect get triggered when Traptrix Pudica's effect banishes it from the field? | Yes, for a Fusion Summoned Mirrorjade removed by the opponent's card; the effect is optional; monsters are destroyed in that End Phase |
+| Dark law vs toon table of contents | The search resolves and the card is added to hand; Masked HERO Dark Law can then banish 1 random card from that hand, and Table of Contents is banished instead of going to the GY |
 | Can Baronne negate Pot of Greed? | Yes, it can negate the activation, once while face-up |
