@@ -13,7 +13,8 @@ No account. No setup. Just rulings.
 - **Opening Hand Calculator** — hypergeometric probability calculator for deck building; shows starter open rates, brick-avoidance odds, the "Golden Zone" (≥85% open rate) and "Danger Zone" thresholds across 40–60 card decks for going-first and going-second hands
 - **Player shorthand understood** — ask about "Ash", "Imperm", "D-Shifter", or any other common nickname; the model knows what you mean
 - **Multi-model support** — runs on DeepSeek R1 (production), Claude Sonnet, or Gemini via AWS Bedrock; switch models via a single env var
-- **Instant answers for common questions** — predefined, verified responses for frequently asked rulings (Pendulum Summon, Ash vs Called by the Grave, Solemn Strike, Mirrorjade) skip the model entirely for zero-latency results
+- **Instant answers for common questions** — predefined, verified responses for frequently asked rulings (Pendulum Summon, Ash vs Called by the Grave, Solemn Strike, Mirrorjade) skip the model entirely for zero-latency results, ignoring punctuation and capitals
+- **Answer cache** — a repeated question is answered from Upstash Redis for 1 day without calling any model (see [What is stored in Upstash](#what-is-stored-in-upstash))
 - **Content filtering** — built-in profanity filtering with a YGO-safe terms allowlist (e.g. "Snatch Steal" is not flagged)
 - **Rate limiting** — server-side, IP-based sliding-window limiter (10 requests/60s) backed by Upstash Redis, enforced on both ruling endpoints regardless of how they're called
 - **Dark / light mode** — theme toggle with system preference detection
@@ -198,6 +199,36 @@ If these env vars aren't set, rate limiting **fails open** (requests are allowed
 
 ---
 
+## Prompt regression cases
+
+`npm run test:prompts` checks that known questions still reach the right cards. Run it after changing a prompt, the card lookup or the model; cases are listed in [tests/prompt-regression.md](./tests/prompt-regression.md). It uses the AWS credentials in `.env.local` and costs a few cents at most.
+
+---
+
+## What is stored in Upstash
+
+The app uses one Upstash Redis database for two things. Nothing else is written to it.
+
+| Data | Key | Value | Written when | Expires |
+|---|---|---|---|---|
+| Rate limit counters (`src/lib/ratelimit.ts`) | `yugiai:judge:<IP address>:<time window>` | Request count | Each request to either ruling endpoint | About 2 minutes |
+| Cached rulings (`src/lib/cache.ts`) | `yugiai:ruling:v2:<hash>` | Answer text | A streamed ruling finishes and qualifies (below) | 1 day |
+
+The ruling hash covers the model ID, the ruling and card-extraction prompts, and the question (capitals and extra spaces ignored; punctuation counts), so changing the model or either prompt stops old answers from being served. The question itself is not stored, though an answer may restate it.
+
+A ruling is cached only when:
+
+- it came from `/api/judge-stream` (`/api/judge` neither reads nor writes the cache)
+- the model finished normally
+- card name extraction succeeded and text was found for **every** detected card
+- every one of those cards appears to be mentioned in the question (it shares a word with it, or a word's start, as in "Imperm"). This guards against the extractor swapping in an unrelated card. Some nicknames ("Goth Mommy") and non-English card names fail the check, so those rulings are generated each time
+
+The four predefined answers live in `src/lib/constants.ts`, not in Upstash. To retire every cached ruling at once, change the version in the key prefix in `src/lib/cache.ts`.
+
+If Upstash is not configured, the cache is skipped and rate limiting is off.
+
+---
+
 ## Project Structure
 
 ```
@@ -222,7 +253,10 @@ src/
 │   └── ThemeToggle           # Dark/light mode switch
 └── lib/
     ├── ai.ts                 # Bedrock client, two-stage pipeline — getJudgeRuling (non-streaming) + streamJudgeRuling (SSE)
+    ├── cache.ts              # 1-day exact-match ruling cache (Upstash)
     ├── constants.ts          # System prompts (v0–v1_3_1), card extraction prompt, canned responses
+    ├── ratelimit.ts          # Per-IP rate limiter (Upstash)
+    ├── redis.ts              # Shared Upstash client
     ├── renderWithBold.tsx    # Renders **bold** markdown segments as JSX in ruling text
     ├── theme.ts              # Theme utilities
     ├── util.ts               # Model detection, input sanitisation, profanity filter

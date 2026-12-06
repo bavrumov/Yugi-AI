@@ -149,14 +149,12 @@ CL1: Dark Magician's effect is never applied
 
 KEY NOTE: Strike cannot negate continuous monster effects that don't activate (e.g., Skill Drain's ATK reduction), nor can it negate effects that are already resolving (it must respond to the activation itself).`;
 
-export const MIRRORJADE_RESPONSE = `RULING: Yes, Mirrorjade the Iceblade Dragon's destruction effect will trigger when banished by Traptrix Pudica's effect. The effect activates during the End Phase after Mirrorjade leaves the field.
+export const MIRRORJADE_RESPONSE = `RULING: Yes, banishing counts. If Mirrorjade the Iceblade Dragon was Fusion Summoned, is in its owner's control, and the Traptrix Pudica effect is your opponent's, you can activate Mirrorjade's effect when it is banished. All monsters your opponent controls are then destroyed during the End Phase of that turn.
 
-EXPLANATION: Mirrorjade's effect states: "If this Fusion Summoned card in its owner's control leaves the field: You can activate this effect during the End Phase; destroy all monsters your opponent controls." Since Pudica's effect banishes Mirrorjade (making it leave the field), this meets Mirrorjade's trigger condition. The effect doesn't need to activate immediately when leaving — it creates a delayed trigger that can be activated in the End Phase, even though Mirrorjade is already banished.
+EXPLANATION: Mirrorjade's card text reads: "If this Fusion Summoned card in its owner's control leaves the field because of an opponent's card: You can destroy all monsters your opponent controls during the End Phase of this turn." Banishing a card on the field makes it leave the field, so it does not need to be destroyed or sent to the GY.
 
 KEY POINTS:
-1. Mirrorjade's effect triggers on any form of leaving the field (including banishing)
-2. The effect activation occurs later in the End Phase, separate from the initial banishment
-3. Pudica's effect doesn't prevent Mirrorjade's delayed effect from activating
-4. Mirrorjade's controller chooses whether to activate the destruction effect during their End Phase
-
-This interaction works even if Mirrorjade was banished face-down, as the trigger only requires leaving the field, not specifically being sent to a particular location face-up.`;
+1. Any way of leaving the field counts, including banishment
+2. It must be because of your opponent's card
+3. Mirrorjade must have been Fusion Summoned and be in its owner's control
+4. You activate when Mirrorjade leaves the field, and the destruction happens in that turn's End Phase`;

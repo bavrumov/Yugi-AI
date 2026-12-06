@@ -17,7 +17,7 @@ Every ruling query goes through two Bedrock calls before the final response:
 
 1. **Extraction (Haiku)** — `extractCardNames(query)` sends the raw query to `CARD_EXTRACTION_MODEL` (Claude Haiku 4.5) with `CARD_EXTRACTION_PROMPT`. Returns a JSON array of canonical card names. The response may arrive wrapped in markdown fences (` ```json ``` `) even when the prompt forbids it — these are stripped before `JSON.parse`.
 
-2. **Card context fetch** — `fetchMultipleCardTexts(cardNames)` hits the YGOPRODeck API (`https://db.ygoprodeck.com/api/v7/cardinfo.php`) for each card name. Falls back to a fuzzy `fname=` search if exact match fails. Returns a formatted string injected into the main system prompt.
+2. **Card context fetch** — `fetchMultipleCardTexts(cardNames)` hits the YGOPRODeck API (`https://db.ygoprodeck.com/api/v7/cardinfo.php`) for each card name. Falls back to a fuzzy `fname=` search if exact match fails, then to the name's first word, accepted only if the player typed it and exactly one card matches and starts with it. Returns a formatted string injected into the main system prompt.
 
 3. **Ruling (main model)** — `getJudgeRuling(query)` calls the model set by `AI_MODEL` with the augmented system prompt and returns the text response.
 
@@ -77,6 +77,12 @@ Model selection is controlled by the `AI_MODEL` environment variable. Detection 
 `constants.ts` contains several prompt variants; `JUDGE_SYSTEM_PROMPT` in `ai.ts` selects which one is active:
 
 - `v1_2` — **currently active** — adds official errata edge cases (Evilswarm Castor, SEGOC, etc.)
+
+---
+
+## Prompt regression cases
+
+After changing a prompt, the card lookup or the model, run `npm run test:prompts` (add `-- --rulings` for full answers). Cases live in `tests/prompt-regression.md`; add one for every card-name or ruling bug fixed. It calls Bedrock, so it is not free.
 
 ---
 
