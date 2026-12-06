@@ -10,7 +10,7 @@ import {
   SOLEMN_RESPONSE,
 } from "./constants";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
-import { fetchMultipleCards, YGOCard } from "./ygoprodeck";
+import { expandNicknames, fetchMultipleCards, YGOCard } from "./ygoprodeck";
 import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
 
 export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_3_1;
@@ -141,10 +141,11 @@ export async function getJudgeRuling(query: string): Promise<string> {
   // Otherwise, get the ruling from the model
   try {
     // Stage 1: Extract card names via Haiku
-    const cardNames = await extractCardNames(query);
+    const question = expandNicknames(query);
+    const cardNames = await extractCardNames(question);
 
     // Stage 2: Fetch card text from YGOPRODeck (parallel)
-    const { context: cardContext } = await fetchMultipleCards(cardNames ?? [], query);
+    const { context: cardContext } = await fetchMultipleCards(cardNames ?? [], question);
 
     // Stage 3: Build augmented system prompt and call Sonnet
     const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
@@ -152,7 +153,7 @@ export async function getJudgeRuling(query: string): Promise<string> {
       ? `${JUDGE_SYSTEM_PROMPT}\n\n${cardContext}`
       : JUDGE_SYSTEM_PROMPT;
 
-    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, query);
+    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
 
     const command = new InvokeModelCommand({
       modelId: modelId,
@@ -190,8 +191,9 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
     return;
   }
 
+  const question = expandNicknames(query);
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT], query);
+  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT], question);
   const cached = await getCachedRuling(cacheKey);
   if (cached) {
     console.log('[judge-stream] cache hit');
@@ -204,14 +206,14 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
   try {
     yield { type: 'stage', stage: 'parse_query', message: 'Understanding question...' };
 
-    const extractedNames = await extractCardNames(query);
+    const extractedNames = await extractCardNames(question);
     const cardNames = extractedNames ?? [];
     const cardMsg = cardNames.length > 0
       ? `Detected ${cardNames.length} card${cardNames.length !== 1 ? 's' : ''}...`
       : 'Parsing card context...';
     yield { type: 'stage', stage: 'extract_cards', message: cardMsg };
 
-    const { context: cardContext, cards, missing, unmentioned } = await fetchMultipleCards(cardNames, query);
+    const { context: cardContext, cards, missing, unmentioned } = await fetchMultipleCards(cardNames, question);
     if (cards.length > 0 || missing.length > 0) yield { type: 'cards', cards, missing };
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
@@ -219,7 +221,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
       ? `${JUDGE_SYSTEM_PROMPT}\n\n${cardContext}`
       : JUDGE_SYSTEM_PROMPT;
 
-    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, query);
+    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
 
     const command = new InvokeModelWithResponseStreamCommand({
       modelId,

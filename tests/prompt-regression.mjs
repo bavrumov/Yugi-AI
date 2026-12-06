@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { CARD_EXTRACTION_MODEL, CARD_EXTRACTION_PROMPT } from '../src/lib/constants.ts';
-import { fetchCardText, isMentioned } from '../src/lib/ygoprodeck.ts';
+import { expandNicknames, fetchCardText, isMentioned } from '../src/lib/ygoprodeck.ts';
 
 process.loadEnvFile(new URL('../.env.local', import.meta.url));
 const bedrock = new BedrockRuntimeClient({ region: process.env.AWS_REGION || 'us-east-1' });
@@ -48,8 +48,9 @@ const report = (label, got, want) => {
 console.log('Card names');
 for (const [question, expected] of table('Card names')) {
   const found = [];
-  for (const name of await extract(question)) {
-    found.push((await lookup(name, question)) ?? `${name} [not found]`);
+  const asked = expandNicknames(question);
+  for (const name of await extract(asked)) {
+    found.push((await lookup(name, asked)) ?? `${name} [not found]`);
   }
   const want = expected === '(none)' ? [] : expected.split(';').map((n) => n.trim());
   report(question, asList(found), asList(want));

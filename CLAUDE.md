@@ -13,6 +13,8 @@ YugiAI is a Next.js 16 (App Router) application that provides AI-powered Yu-Gi-O
 
 ### Two-stage ruling pipeline (`src/lib/ai.ts`)
 
+Nicknames the extractor can't read (e.g. "Dark Law") are first spelled out in the question by `expandNicknames` in `src/lib/ygoprodeck.ts`, which costs no prompt tokens.
+
 Every ruling query goes through two Bedrock calls before the final response:
 
 1. **Extraction (Haiku)** — `extractCardNames(query)` sends the raw query to `CARD_EXTRACTION_MODEL` (Claude Haiku 4.5) with `CARD_EXTRACTION_PROMPT`. Returns a JSON array of canonical card names. The response may arrive wrapped in markdown fences (` ```json ``` `) even when the prompt forbids it — these are stripped before `JSON.parse`.
