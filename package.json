@@ -1,12 +1,14 @@
 {
     "name": "yugiai",
-    "version": "1.4.4",
+    "version": "1.5.0",
     "private": true,
     "scripts": {
         "dev": "next dev",
+        "dev:mobile": "DEV_ORIGINS=$(ipconfig getifaddr en0) next dev",
         "build": "next build",
         "start": "next start",
-        "test:prompts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/prompt-regression.mjs"
+        "test:prompts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/prompt-regression.mjs",
+        "test:prompts:full": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/prompt-regression.mjs --full"
     },
     "dependencies": {
         "@aws-sdk/client-bedrock-runtime": "^3.515.0",
@@ -15,6 +17,7 @@
         "@vercel/analytics": "^1.5.0",
         "@vercel/speed-insights": "^1.2.0",
         "bad-words": "^4.0.0",
+        "country-flag-icons": "^1.6.20",
         "next": "^16.4.6",
         "next-themes": "^0.2.1",
         "react": "^18",

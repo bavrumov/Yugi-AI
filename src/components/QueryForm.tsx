@@ -1,4 +1,5 @@
 import React, { useState, FormEvent, useEffect } from 'react';
+import { useT } from '@/components/LanguageProvider';
 import { containsProfanity, isProdEnv, MAX_QUERY_LENGTH, sanitizeInput } from '@/lib/util';
 
 interface QueryFormProps {
@@ -10,6 +11,7 @@ interface QueryFormProps {
 const RATE_LIMIT_MS = isProdEnv() ? 5000 : 0; // 5 second cooldown between submissions in prod, 0 in dev
 
 export default function QueryForm({ onSubmit, isLoading, initialQuery = '' }: QueryFormProps) {
+  const t = useT();
   const [query, setQuery] = useState(initialQuery);
   const [error, setError] = useState<string | null>(null);
   const [lastSubmitTime, setLastSubmitTime] = useState<number>(0);
@@ -24,21 +26,21 @@ export default function QueryForm({ onSubmit, isLoading, initialQuery = '' }: Qu
     const sanitizedQuery = sanitizeInput(query);
 
     if (!sanitizedQuery) {
-      setError('Please enter a valid query.');
+      setError(t('errEmpty'));
       return;
     }
     if (sanitizedQuery.length > MAX_QUERY_LENGTH) {
-      setError(`Query must be under ${MAX_QUERY_LENGTH} characters.`);
+      setError(t('errLength', { max: MAX_QUERY_LENGTH }));
       return;
     }
     if (containsProfanity(sanitizedQuery)) {
-      setError('Inappropriate language is not allowed.');
+      setError(t('errProfanity'));
       return;
     }
 
     const now = Date.now();
     if (now - lastSubmitTime < RATE_LIMIT_MS) {
-      setError(`Please wait ${Math.ceil((RATE_LIMIT_MS - (now - lastSubmitTime)) / 1000)}s before submitting again.`);
+      setError(t('errWait', { s: Math.ceil((RATE_LIMIT_MS - (now - lastSubmitTime)) / 1000) }));
       return;
     }
 
@@ -54,7 +56,7 @@ export default function QueryForm({ onSubmit, isLoading, initialQuery = '' }: Qu
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ask about a ruling (e.g., 'Ash vs D-Shifter')"
+          placeholder={t('placeholder')}
           className="flex-1 p-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 text-gray-900 dark:text-gray-100 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           disabled={isLoading}
           maxLength={MAX_QUERY_LENGTH + 10} // Allows minor extra input but trims on submit
@@ -64,7 +66,7 @@ export default function QueryForm({ onSubmit, isLoading, initialQuery = '' }: Qu
           disabled={isLoading || !query.trim()}
           className="p-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isLoading ? 'Summoning...' : 'Ask the Judge'}
+          {isLoading ? t('summoning') : t('askJudge')}
         </button>
       </div>
       {error && <p className="text-red-500 text-sm mt-2">{error}</p>}

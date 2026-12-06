@@ -15,6 +15,10 @@ YugiAI is a Next.js 16 (App Router) application that provides AI-powered Yu-Gi-O
 
 Nicknames the extractor can't read (e.g. "Dark Law") are first spelled out in the question by `expandNicknames` in `src/lib/ygoprodeck.ts`, which costs no prompt tokens.
 
+The language picker sends `lang`; `languageInstruction` in `src/lib/languages.ts` adds one line to the end of the ruling system prompt (nothing for English) and is part of the cache key. Extraction never sees it. Canned answers stay English.
+
+Page text is translated from the hard-coded dictionary in `src/lib/translations.ts` (English fallback per key); use `useT()` in client components or `<T k="..." />` in server ones. The examples, calculator page and rulings are not part of it. `npm run dev:mobile` lets a phone on the same Wi-Fi load the dev server (sets `DEV_ORIGINS` to this Mac's IP).
+
 Every ruling query goes through two Bedrock calls before the final response:
 
 1. **Extraction (Haiku)** — `extractCardNames(query)` sends the raw query to `CARD_EXTRACTION_MODEL` (Claude Haiku 4.5) with `CARD_EXTRACTION_PROMPT`. Returns a JSON array of canonical card names. The response may arrive wrapped in markdown fences (` ```json ``` `) even when the prompt forbids it — these are stripped before `JSON.parse`.

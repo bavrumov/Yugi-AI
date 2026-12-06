@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        for await (const event of streamJudgeRuling((query as string).trim())) {
+        for await (const event of streamJudgeRuling((query as string).trim(), typeof body?.lang === 'string' ? body.lang : undefined)) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         }
       } catch (error) {

@@ -6,10 +6,13 @@ import QueryForm from '@/components/QueryForm';
 import AnimatedResponse from '@/components/AnimatedResponse';
 import StageIndicator, { Stage } from '@/components/StageIndicator';
 import CardList, { DetectedCards } from '@/components/CardList';
+import { useLanguage, useT } from '@/components/LanguageProvider';
 import { renderWithBold } from '@/lib/renderWithBold';
 
 export default function JudgeContent() {
   const searchParams = useSearchParams();
+  const { lang, ready: languageReady } = useLanguage();
+  const t = useT();
   const [query, setQuery] = useState('');
   const [cannedResponse, setCannedResponse] = useState('');
   const [streamingText, setStreamingText] = useState('');
@@ -22,11 +25,11 @@ export default function JudgeContent() {
 
   useEffect(() => {
     const queryParam = searchParams.get('q');
-    if (!queryParam) return;
+    if (!queryParam || !languageReady) return;
     setQuery(queryParam);
     fetchStreamingRuling(queryParam);
     return () => abortRef.current?.abort();
-  }, [searchParams]);
+  }, [searchParams, languageReady]);
 
   const fetchStreamingRuling = async (queryText: string) => {
     // Cancel any in-flight request before starting a new one
@@ -45,13 +48,13 @@ export default function JudgeContent() {
       const res = await fetch('/api/judge-stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: queryText }),
+        body: JSON.stringify({ query: queryText, lang }),
         signal: controller.signal,
       });
 
       if (res.status === 400 || res.status === 429) {
         const { error } = await res.json();
-        setCannedResponse(error);
+        setCannedResponse(res.status === 429 ? t('errTooMany') : error);
         setIsLoading(false);
         return;
       }
@@ -101,9 +104,9 @@ export default function JudgeContent() {
             } else if (event.type === 'error') {
               setIsLoading(false);
               if (hasStages) {
-                setStreamingText(event.message);
+                setStreamingText(t('errGeneric'));
               } else {
-                setCannedResponse(event.message);
+                setCannedResponse(t('errGeneric'));
               }
             }
           } catch {
@@ -114,7 +117,7 @@ export default function JudgeContent() {
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error('Error:', error);
-      setCannedResponse('Sorry, there was an error processing your request.');
+      setCannedResponse(t('errGeneric'));
       setIsLoading(false);
     } finally {
       // A newer request may have replaced this one; leave its busy state alone
@@ -139,7 +142,7 @@ export default function JudgeContent() {
   return (
     <div className="w-full max-w-2xl mb-8">
       <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
-        <h2 className="text-2xl font-semibold mb-4">Ask the Judge</h2>
+        <h2 className="text-2xl font-semibold mb-4">{t('askJudge')}</h2>
         <QueryForm onSubmit={handleSubmit} isLoading={isBusy} initialQuery={query} />
       </div>
       {(isLoading || hasResponse) && <div className="h-8"></div>}
