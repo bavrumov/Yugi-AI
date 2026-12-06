@@ -41,6 +41,9 @@ Question → cards whose text must reach the ruling model. Calls the extraction 
 | Does Dark Law banish cards sent by Ash? | Masked HERO Dark Law; Ash Blossom & Joyous Spring |
 | can they search under dark law | Masked HERO Dark Law |
 | mhero dark law vs pot of desires | Masked HERO Dark Law; Pot of Desires |
+| dark law vs TTT | Masked HERO Dark Law; Triple Tactics Thrust |
+| Can I Ash TTT? | Triple Tactics Thrust; Ash Blossom & Joyous Spring |
+| Can I Ash Triple Tactics Talent? | Triple Tactics Talent; Ash Blossom & Joyous Spring |
 | Does Solemn Strike stop Apollousa? | Solemn Strike; Apollousa, Bow of the Goddess |
 | Does negating the activation of a continuous trap card send it to grave or set it back facedown? | (none) |
 

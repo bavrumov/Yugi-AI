@@ -17,9 +17,11 @@ const NICKNAMES: Record<string, string> = {
 
 // Nicknames the extractor can't read, so they are spelled out inside the question before any
 // model sees it. A lookup alias is too late: "Dark Law" gets swapped for unrelated real cards.
-// Only for names that can't mean anything else.
+// Only for names with one sensible meaning.
 const QUESTION_NICKNAMES: [RegExp, string][] = [
   [/\b(?:(?:masked|m)[\s-]*(?:hero[\s-]*)?)?dark[\s-]?law\b/gi, "Masked HERO Dark Law"],
+  // Could also be Triple Tactics Talent, which is Forbidden; revisit if the TCG list changes
+  [/\bttt\b/gi, "Triple Tactics Thrust"],
 ];
 
 export function expandNicknames(query: string): string {
