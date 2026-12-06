@@ -59,6 +59,25 @@ The rejections matter as much as the matches: a wrong card is worse than no card
 | Albaz the Ashen | Albaz the Ashen effect | Albaz the Ashen |
 | Ayers Rock Sunrise | Ayers Rock Sunrise effect | Ayers Rock Sunrise |
 
+## Cache safeguard
+
+A card the lookup returned → whether the question counts as mentioning it. A ruling is only cached if every card does. No model calls.
+
+| Card | Player's question | Mentioned |
+|---|---|---|
+| Macro Cosmos | Can I use Maxx C when they have Dark Law? | no |
+| Unchained Soul of Anguish | Does Dark Law banish cards sent by Ash? | no |
+| Dimensional Barrier | does dark law stop called by | no |
+| Underworld Goddess of the Closed World | Does Crossout work on Goth Mommy? | no |
+| Infinite Impermanence | Can Imperm stop E-HERO Neos? | yes |
+| Nibiru, the Primal Being | Can I Nib after five summons? | yes |
+| Dimension Shifter | Ash vs D-Shifter | yes |
+| Ash Blossom & Joyous Spring | Ash vs D-Shifter | yes |
+| Mirrorjade the Iceblade Dragon | does mirrorjades effect trigger | yes |
+| Maxx "C" | Can I use Maxx C? | yes |
+| Evilswarm Castor | imperm vs Evilswarm Castor | yes |
+| Masked HERO Dark Law | Dark Law vs Branded Fusion | yes |
+
 ## Rulings
 
 Model answers vary, so these are read by a person. Run the dev server with the cache off, or you may be reading an old answer:

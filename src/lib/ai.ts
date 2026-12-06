@@ -209,7 +209,7 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
       : 'Parsing card context...';
     yield { type: 'stage', stage: 'extract_cards', message: cardMsg };
 
-    const { context: cardContext, missing } = await fetchMultipleCardTexts(cardNames, query);
+    const { context: cardContext, missing, unmentioned } = await fetchMultipleCardTexts(cardNames, query);
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
     const augmentedSystemPrompt = cardContext
@@ -293,11 +293,12 @@ export async function* streamJudgeRuling(query: string): AsyncGenerator<StreamEv
       }
     }
 
-    // Only cache answers that finished normally and had the text of every detected card
+    // Only cache answers that finished normally, had the text of every detected card,
+    // and where each of those cards is one the question seems to mention
     const finished = stopReason === 'stop' || stopReason === 'end_turn';
-    const hasAllCardText = extractedNames !== null && missing.length === 0;
-    if (!hasAllCardText) console.warn('[judge-stream] not caching, missing card text:', missing);
-    if (finished && hasAllCardText && ruling.trim()) {
+    const trustedCards = extractedNames !== null && missing.length === 0 && unmentioned.length === 0;
+    if (!trustedCards) console.warn('[judge-stream] not caching, missing:', missing, 'not in question:', unmentioned);
+    if (finished && trustedCards && ruling.trim()) {
       await setCachedRuling(cacheKey, ruling.trim());
     }
 

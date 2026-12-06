@@ -221,6 +221,7 @@ A ruling is cached only when:
 - it came from `/api/judge-stream` (`/api/judge` neither reads nor writes the cache)
 - the model finished normally
 - card name extraction succeeded and text was found for **every** detected card
+- every one of those cards appears to be mentioned in the question (it shares a word with it, or a word's start, as in "Imperm"). This guards against the extractor swapping in an unrelated card. Some nicknames ("Goth Mommy") and non-English card names fail the check, so those rulings are generated each time
 
 The four predefined answers live in `src/lib/constants.ts`, not in Upstash. To retire every cached ruling at once, change the version in the key prefix in `src/lib/cache.ts`.
 

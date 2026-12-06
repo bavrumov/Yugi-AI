@@ -38,6 +38,22 @@ async function findByFirstWord(cardName: string, query: string): Promise<YGOCard
   return new RegExp(`^${word}($|[\\s,])`, "i").test(matches[0].name) ? matches[0] : null;
 }
 
+// Words that say nothing about which card was meant
+const FILLER = new Set("a an and any are but by can card cards did does for from has have how its not off of on one or our out the their them they this to use was when who why will with you your".split(" "));
+
+const words = (text: string): string[] =>
+  text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !FILLER.has(w));
+
+// True if the question mentions the card: a whole word of its name, or the start of one
+// ("Imperm", "Nib"). The extractor sometimes swaps in an unrelated real card
+// ("Dark Law" -> "Macro Cosmos"), which looks like a successful lookup.
+export function isMentioned(cardName: string, query: string): boolean {
+  const asked = words(query).flatMap((w) => (w.endsWith("s") ? [w, w.slice(0, -1)] : [w]));
+  return words(cardName).some((part) =>
+    asked.some((w) => w === part || (w.length >= 3 && part.startsWith(w)))
+  );
+}
+
 export async function fetchCardText(cardName: string, query: string): Promise<string | null> {
   try {
     // Try a known nickname or exact match first, then partial, then the first word on its own
@@ -55,15 +71,19 @@ export async function fetchCardText(cardName: string, query: string): Promise<st
   }
 }
 
-// context is the prompt block for the cards found; missing lists the names with no card text
-export async function fetchMultipleCardTexts(cardNames: string[], query: string): Promise<{ context: string; missing: string[] }> {
+// context is the prompt block for the cards found; missing lists the names with no card text;
+// unmentioned lists found cards the question doesn't appear to refer to
+export async function fetchMultipleCardTexts(cardNames: string[], query: string): Promise<{ context: string; missing: string[]; unmentioned: string[] }> {
   const results = await Promise.all(cardNames.map((name) => fetchCardText(name, query)));
   const found = results.filter((r): r is string => r !== null);
   const missing = cardNames.filter((_, i) => results[i] === null);
+  const unmentioned = found
+    .map((r) => r.slice(0, r.indexOf(" (")))
+    .filter((name) => !isMentioned(name, query));
 
   const context = found.length === 0
     ? ""
     : `CARD DATA (use as ground truth for this ruling):\n${found.map(c => `- ${c}`).join("\n")}`;
 
-  return { context, missing };
+  return { context, missing, unmentioned };
 }
