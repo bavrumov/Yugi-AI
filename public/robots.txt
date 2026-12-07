@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /judge
 
-Sitemap: https://yugiai.com/sitemap.xml
+Sitemap: https://www.yugiai.com/sitemap.xml

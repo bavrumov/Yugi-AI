@@ -1,7 +1,7 @@
 import "../styles/globals.css";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { APP_NAME, APP_DESCRIPTION } from "@/lib/constants";
+import { APP_NAME, APP_DESCRIPTION, SITE_URL } from "@/lib/constants";
 import MillenniumBackground from "@/components/MillenniumBackground";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguagePicker from "@/components/LanguagePicker";
@@ -14,8 +14,21 @@ import { SpeedInsights } from "@vercel/speed-insights/next"
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: APP_NAME,
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${APP_NAME}: Yu-Gi-Oh! Rulings Judge`,
+    template: `%s | ${APP_NAME}`,
+  },
   description: APP_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: APP_NAME,
+    url: "/",
+    title: `${APP_NAME}: Yu-Gi-Oh! Rulings Judge`,
+    description: APP_DESCRIPTION,
+  },
+  twitter: { card: "summary" },
   icons: {
     icon: "/images/millennium-items/ring.png",
   },
@@ -25,23 +38,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="description" content={APP_DESCRIPTION} />
-        <meta name="keywords" content="Yu-Gi-Oh!, TCG, rulings, card game, judge, FAQ" />
-        <meta name="author" content="Your Name" />
         <script type="application/ld+json">
           {JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "FAQPage",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Can Ash Blossom negate Droll & Lock Bird?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "No, Droll & Lock Bird does not activate an effect that 'adds a card' from Deck to Hand, so Ash Blossom cannot negate it."
-                }
-              }
-            ]
+            "@type": "WebApplication",
+            name: APP_NAME,
+            url: SITE_URL,
+            description: APP_DESCRIPTION,
+            applicationCategory: "GameApplication",
+            operatingSystem: "Any",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
           })}
         </script>
       </head>

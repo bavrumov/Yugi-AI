@@ -1,9 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import HandCalculator from '@/components/HandCalculator';
+import T from '@/components/T';
 
-export const metadata = {
-  title: 'Hand Calculator — YugiAI',
-  description: 'Hypergeometric probability calculator for Yu-Gi-Oh! deck building. Analyze starter and brick ratios for optimal opening hands.',
+export const metadata: Metadata = {
+  title: 'Yu-Gi-Oh! Opening Hand Calculator',
+  description: 'Free Yu-Gi-Oh! opening hand calculator. Hypergeometric odds of drawing your starters and avoiding bricks, for 40 to 60 card decks, going first or second.',
+  alternates: { canonical: '/calculator' },
+  openGraph: { url: '/calculator', title: 'Yu-Gi-Oh! Opening Hand Calculator' },
 };
 
 export default function CalculatorPage() {
@@ -14,13 +18,13 @@ export default function CalculatorPage() {
           href="/"
           className="flex items-center text-blue-600 dark:text-blue-400 hover:underline"
         >
-          <span className="mr-1">←</span> Back to Home
+          <span className="mr-1">←</span> <T k="backHome" />
         </Link>
         <Link
           href="/judge"
           className="flex items-center text-blue-600 dark:text-blue-400 hover:underline"
         >
-          Ask the Judge <span className="ml-1">→</span>
+          <T k="askJudge" /> <span className="ml-1">→</span>
         </Link>
       </div>
 

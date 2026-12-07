@@ -21,7 +21,8 @@ Common shorthand examples (non-exhaustive):
 Return ONLY a valid JSON array of canonical card name strings. No explanation, no markdown, no preamble.
 Example output: ["Infinite Impermanence", "Evilswarm Castor"]
 If no card names are found, return an empty array: []`;
-export const APP_DESCRIPTION = "Instant and accurate Yu-Gi-Oh! TCG rulings assistant";
+export const APP_DESCRIPTION = "Free Yu-Gi-Oh! TCG rulings judge. Ask how two cards interact (Ash Blossom, hand traps, chains, timing) and get an answer based on the official card text.";
+export const SITE_URL = "https://www.yugiai.com";
 export const DEFAULT_CLAUDE_MODEL = "anthropic.claude-3-sonnet-20240229";
 
 export const MILLENNIUM_ITEMS = [
