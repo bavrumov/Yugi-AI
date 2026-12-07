@@ -1,19 +1,16 @@
 import { BedrockRuntimeClient, InvokeModelCommand, InvokeModelWithResponseStreamCommand } from "@aws-sdk/client-bedrock-runtime";
 import {
-  ASH_RESPONSE,
   CARD_EXTRACTION_MODEL,
   CARD_EXTRACTION_PROMPT,
   DEFAULT_CLAUDE_MODEL,
   JUDGE_SYSTEM_PROMPT_v1_6_0,
-  MIRRORJADE_RESPONSE,
-  PENDULUM_RESPONSE,
-  SOLEMN_RESPONSE,
 } from "./constants";
+import { CannedRuling, getCannedRuling } from "./canned";
 import { languageInstruction, languageReminder } from "./languages";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { expandNicknames, fetchMultipleCards, YGOCard } from "./ygoprodeck";
 import { fetchOfficialQas, OFFICIAL_NOTES_HEADER, OFFICIAL_QA_HEADER, OfficialQa } from "./officialRulings";
-import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
+import { isClaudeModel, isDeepseekModel, isGeminiModel } from "./util";
 
 export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_6_0;
 
@@ -86,20 +83,6 @@ const extractResponseText = (modelId: string, responseBody: any) => {
   }
 };
 
-// The four default questions on the home page are answered with constant responses
-const CONSTANT_RESPONSES = new Map(
-  [
-    ["How do I pendulum summon?", PENDULUM_RESPONSE],
-    ["Ash Blossom vs Called by the Grave timing", ASH_RESPONSE],
-    ["Can I chain Solemn Strike to a monster effect?", SOLEMN_RESPONSE],
-    ["Does Mirrorjade's destruction effect trigger when Traptrix Pudica's effect banishes it from the field?", MIRRORJADE_RESPONSE],
-  ].map(([question, response]) => [normalizeQuestion(question), response])
-);
-
-const getConstantResponse = (query: string): string => {
-  return CONSTANT_RESPONSES.get(normalizeQuestion(query)) ?? "";
-};
-
 // Stage 1: Extract canonical card names from the user query via Haiku
 // Returns null when extraction itself fails, as opposed to finding no cards
 export async function extractCardNames(query: string): Promise<string[] | null> {
@@ -135,11 +118,9 @@ export async function extractCardNames(query: string): Promise<string[] | null> 
 
 // Get ruling from AI model
 export async function getJudgeRuling(query: string, lang?: string): Promise<string> {
-  // Check if the query matches one of the four default
-  const constantResponse = getConstantResponse(query);
-  if (constantResponse) {
-      return constantResponse;
-  }
+  // The four example questions have stored answers
+  const canned = getCannedRuling(query, lang);
+  if (canned) return canned.ruling;
   // Otherwise, get the ruling from the model
   try {
     // Stage 1: Extract card names via Haiku
@@ -187,11 +168,42 @@ export type StreamEvent =
   | { type: 'complete' }
   | { type: 'error'; message: string };
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Plays a stored answer through the same steps a real ruling shows, with short pauses
+// so each one is visible, then sends the text in small pieces like the model would
+async function* replayCannedRuling({ ruling, cards, qas }: CannedRuling): AsyncGenerator<StreamEvent> {
+  yield { type: 'stage', stage: 'parse_query', message: 'Understanding question...' };
+  await pause(500);
+  const cardMsg = cards.length > 0
+    ? `Detected ${cards.length} card${cards.length !== 1 ? 's' : ''}...`
+    : 'Parsing card context...';
+  yield { type: 'stage', stage: 'extract_cards', message: cardMsg };
+  await pause(400);
+  if (cards.length > 0) yield { type: 'cards', cards, missing: [] };
+  yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
+  await pause(400);
+  if (cards.some((c) => c.konamiId)) {
+    yield { type: 'stage', stage: 'official_qa', message: 'Checking official rulings...' };
+    await pause(400);
+    if (qas.length > 0) yield { type: 'qas', qas };
+  }
+  yield { type: 'stage', stage: 'reasoning', message: 'Applying PSCT logic...' };
+  await pause(700);
+  yield { type: 'stage', stage: 'generate', message: 'Generating ruling...' };
+  // Array.from splits by character, so Japanese, Chinese and Korean text isn't cut mid-character
+  const chars = Array.from(ruling);
+  for (let i = 0; i < chars.length; i += 12) {
+    yield { type: 'token', content: chars.slice(i, i + 12).join('') };
+    await pause(15);
+  }
+  yield { type: 'complete' };
+}
+
 export async function* streamJudgeRuling(query: string, lang?: string): AsyncGenerator<StreamEvent> {
-  const constantResponse = getConstantResponse(query);
-  if (constantResponse) {
-    yield { type: 'token', content: constantResponse };
-    yield { type: 'complete' };
+  const canned = getCannedRuling(query, lang);
+  if (canned) {
+    yield* replayCannedRuling(canned);
     return;
   }
 
@@ -333,12 +345,9 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
 }
 
 // Dummy endpoint, just dumps the request or returns a constant response
-export async function getDummyJudgeRuling(query: string): Promise<string> {
-  // Check if the query matches one of the four default
-  const constantResponse = getConstantResponse(query);
-  if (constantResponse) {
-    return constantResponse;
-  }
+export async function getDummyJudgeRuling(query: string, lang?: string): Promise<string> {
+  const canned = getCannedRuling(query, lang);
+  if (canned) return canned.ruling;
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
   // Otherwise, just return the query
   const payload = prepareModelPayload(modelId, JUDGE_SYSTEM_PROMPT, query);

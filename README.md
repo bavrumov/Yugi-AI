@@ -14,7 +14,7 @@ No account. No setup. Just rulings.
 - **Opening Hand Calculator** — hypergeometric probability calculator for deck building; shows starter open rates, brick-avoidance odds, the "Golden Zone" (≥85% open rate) and "Danger Zone" thresholds across 40–60 card decks for going-first and going-second hands
 - **Player shorthand understood** — ask about "Ash", "Imperm", "D-Shifter", or any other common nickname; the model knows what you mean
 - **Multi-model support** — runs on DeepSeek R1 (production), Claude Sonnet, or Gemini via AWS Bedrock; switch models via a single env var
-- **Instant answers for common questions** — predefined, verified responses for frequently asked rulings (Pendulum Summon, Ash vs Called by the Grave, Solemn Strike, Mirrorjade) skip the model entirely for zero-latency results, ignoring punctuation and capitals
+- **Instant answers for common questions** — predefined, verified responses for frequently asked rulings (Pendulum Summon, Ash vs Called by the Grave, Solemn Strike, Mirrorjade) skip the model entirely, ignoring punctuation and capitals. They are stored in every supported language and still show the usual steps and card pills
 - **Answer cache** — a repeated question is answered from Upstash Redis for 1 day without calling any model (see [What is stored in Upstash](#what-is-stored-in-upstash))
 - **Content filtering** — built-in profanity filtering with a YGO-safe terms allowlist (e.g. "Snatch Steal" is not flagged)
 - **Rate limiting** — server-side, IP-based sliding-window limiter (10 requests/60s) backed by Upstash Redis, enforced on both ruling endpoints regardless of how they're called
@@ -195,7 +195,7 @@ A ruling is cached only when:
 - card name extraction succeeded and text was found for **every** detected card
 - every one of those cards appears to be mentioned in the question (it shares a word with it, a word's start, as in "Imperm", or a verb form, as in "Ashed" or "Veilered"). This guards against the extractor swapping in an unrelated card. Some nicknames ("Goth Mommy") and non-English card names fail the check, so those rulings are generated each time
 
-The four predefined answers live in `src/lib/constants.ts`, not in Upstash. To retire every cached ruling at once, change the version in the key prefix in `src/lib/cache.ts`.
+The four predefined answers live in `src/lib/canned/`, not in Upstash. To retire every cached ruling at once, change the version in the key prefix in `src/lib/cache.ts`.
 
 If Upstash is not configured, the cache is skipped and rate limiting is off.
 
@@ -227,8 +227,9 @@ src/
 │   └── ThemeToggle           # Dark/light mode switch
 └── lib/
     ├── ai.ts                 # Bedrock client, two-stage pipeline — getJudgeRuling (non-streaming) + streamJudgeRuling (SSE)
+    ├── canned/               # The four example answers in every language, with their cards and Q&As
     ├── cache.ts              # 1-day exact-match ruling cache (Upstash)
-    ├── constants.ts          # System prompts (v0–v1_6_0), card extraction prompt, canned responses
+    ├── constants.ts          # System prompts (v0–v1_6_0), card extraction prompt
     ├── languages.ts          # Language list, prompt line and reminder for the language picker
     ├── officialRulings.ts    # Official Konami card notes and Q&As (db.ygoresources.com), cached in Upstash
     ├── ratelimit.ts          # Per-IP rate limiter (Upstash)
