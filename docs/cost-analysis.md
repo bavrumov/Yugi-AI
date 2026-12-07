@@ -58,7 +58,7 @@ Anthropic's Claude models on Bedrock support prompt caching — repeated identic
 
 ### Estimate for 1.6.0 (napkin math)
 
-1.6.0 adds input tokens only. Measured against August 2026's average R1 input of 1,151 tokens:
+1.6.0 adds input tokens only. Measured against August 2026 (version 1.3.3)'s average R1 input of 1,151 tokens:
 
 | Change | Extra input tokens | When |
 |---|---|---|
@@ -77,15 +77,17 @@ Typical new R1 input: about 1,151 + 315 + 20 + ~100 (Q&A, averaged over all ruli
 
 CPR here is measured directly from AWS billing (total Bedrock + tax for the month ÷ ruling count from CloudWatch), which is the ground truth figure — it captures both the Haiku and DeepSeek stages plus tax without relying on averaged token estimates.
 
-| Month | Rulings | Total AWS cost | **CPR (billing-derived)** |
-|---|---|---|---|
-| May | 28 | ~$0.20 | ~$0.0071 |
-| July | 70 | $0.7008 | **$0.0100** |
-| August | 30 | $0.2100 | **$0.0070** |
-| September | 15 | $0.1028 | **$0.0069** |
-| October | 57 | $0.5244 | **$0.0092** |
-| November | 77 | $0.6539 | **$0.0085** |
-| **May–November** | **277** | **$2.3919** | **$0.0086** |
+| Month | Version(s) live | Rulings | Total AWS cost | **CPR (billing-derived)** |
+|---|---|---|---|---|
+| May | 1.2.0 (May 1–9), then 1.3.0–1.3.2 from May 10 | 28 | ~$0.20 | ~$0.0071 |
+| July | 1.3.3 | 70 | $0.7008 | **$0.0100** |
+| August | 1.3.3 | 30 | $0.2100 | **$0.0070** |
+| September | 1.3.3 (Sep 1–13), 1.3.4 from Sep 14 | 15 | $0.1028 | **$0.0069** |
+| October | 1.3.4 | 57 | $0.5244 | **$0.0092** |
+| November | 1.3.4 | 77 | $0.6539 | **$0.0085** |
+| **May–November** | | **277** | **$2.3919** | **$0.0086** |
+
+Versions come from `package.json` in the git history (the date each version reached `main`, which Vercel deploys). From May 10 to December 5 every version used the same ruling prompt (`v1_3_1`) and the same models; 1.3.3 and 1.3.4 changed build warnings, dependencies and rate limiting, not rulings. So May (from the 10th) to November are directly comparable, and month-to-month changes in CPR come from answer length (output tokens), not from app changes. 1.4.0–1.6.1 all shipped on December 5–6, so December is the first month that will show the 1.6.x prompt and official rulings.
 
 June is not included (no figures were recorded for it). Total AWS cost is Bedrock (DeepSeek R1) + Claude Haiku 4.5 + tax; September's $0.05 Cost Explorer API charge (from running the cost report) is left out. Rulings are DeepSeek R1 calls in CloudWatch, which also include local test runs against the production AWS account; cached answers and the four canned answers make no calls and are not counted.
 
