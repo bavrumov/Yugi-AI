@@ -71,17 +71,33 @@ for (const [card, question, expected] of table('Cache safeguard')) {
 const full = process.argv.includes('--full');
 const url = process.env.JUDGE_URL || 'http://localhost:3005';
 
-// Prints the answer for a person to read; rulings vary, so these are not pass/fail
+// Prints the answer for a person to read; rulings vary, so these are not pass/fail.
+// A missing answer is a failure, though: the app's rate limit (HTTP 429) is waited out and retried.
+const post = (question, lang) => fetch(`${url}/api/judge-stream`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ query: question, ...(lang && { lang }) }),
+});
+
 const ask = async (question, expected, lang) => {
-  const res = await fetch(`${url}/api/judge-stream`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: question, ...(lang && { lang }) }),
-  });
-  const events = (await res.text()).split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)));
+  let res = await post(question, lang);
+  for (let attempt = 1; res.status === 429 && attempt <= 4; attempt++) {
+    const wait = Number(res.headers.get('retry-after')) || 15 * attempt;
+    console.log(`(rate limited, waiting ${wait}s)`);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    res = await post(question, lang);
+  }
+  const body = await res.text();
+  const events = body.split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)));
   const answer = events.map((e) => e.content ?? (e.type === 'error' ? e.message : '')).join('').trim();
   const source = events.some((e) => e.type === 'stage') ? 'fresh' : 'cached or pre-filled';
-  console.log(`\n=== ${question}${lang ? ` [${lang}]` : ''}\nShould say: ${expected}\n(${source}, HTTP ${res.status})\n${answer}`);
+  const qa = events.some((e) => e.stage === 'official_qa') ? ', official Q&A checked' : '';
+  const label = `${question}${lang ? ` [${lang}]` : ''}`;
+  console.log(`\n=== ${label}\nShould say: ${expected}\n(${source}${qa}, HTTP ${res.status})\n${answer}`);
+  if (!res.ok || !answer || events.some((e) => e.type === 'error')) {
+    failures++;
+    console.log(`FAIL no answer for "${label}"${res.ok ? '' : `: ${body.slice(0, 200)}`}`);
+  }
 };
 
 if (full || process.argv.includes('--rulings')) {

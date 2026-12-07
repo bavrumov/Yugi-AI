@@ -6,6 +6,8 @@ import QueryForm from '@/components/QueryForm';
 import AnimatedResponse from '@/components/AnimatedResponse';
 import StageIndicator, { Stage } from '@/components/StageIndicator';
 import CardList, { DetectedCards } from '@/components/CardList';
+import QaLinks from '@/components/QaLinks';
+import type { OfficialQa } from '@/lib/officialRulings';
 import { useLanguage, useT } from '@/components/LanguageProvider';
 import { renderWithBold } from '@/lib/renderWithBold';
 
@@ -18,6 +20,7 @@ export default function JudgeContent() {
   const [streamingText, setStreamingText] = useState('');
   const [stages, setStages] = useState<Stage[]>([]);
   const [detected, setDetected] = useState<DetectedCards | null>(null);
+  const [qas, setQas] = useState<OfficialQa[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   // True until the whole answer has arrived; isLoading ends at the first stage event
   const [isBusy, setIsBusy] = useState(false);
@@ -43,6 +46,7 @@ export default function JudgeContent() {
     setStreamingText('');
     setStages([]);
     setDetected(null);
+    setQas([]);
 
     try {
       const res = await fetch('/api/judge-stream', {
@@ -89,6 +93,8 @@ export default function JudgeContent() {
               });
             } else if (event.type === 'cards') {
               setDetected({ cards: event.cards, missing: event.missing });
+            } else if (event.type === 'qas') {
+              setQas(event.qas);
             } else if (event.type === 'token') {
               setIsLoading(false);
               if (!hasStages) {
@@ -157,9 +163,10 @@ export default function JudgeContent() {
           ) : cannedResponse ? (
             <>
               {/* Cached answers skip the progress steps but still show their cards */}
-              {detected && (
-                <div className="relative z-20 mb-4 bg-white/80 dark:bg-gray-800/80 rounded-lg p-4 shadow-md backdrop-blur-sm">
-                  <CardList {...detected} />
+              {(detected || qas.length > 0) && (
+                <div className="relative z-20 mb-4 space-y-2 bg-white/80 dark:bg-gray-800/80 rounded-lg p-4 shadow-md backdrop-blur-sm">
+                  {detected && <CardList {...detected} />}
+                  {qas.length > 0 && <QaLinks qas={qas} />}
                 </div>
               )}
               <AnimatedResponse response={cannedResponse} />
@@ -168,7 +175,7 @@ export default function JudgeContent() {
             <div className="bg-white/80 dark:bg-gray-800/80 rounded-lg p-6 shadow-md backdrop-blur-sm">
               {stages.length > 0 && (
                 <div className={streamingText ? 'mb-4 pb-4 border-b border-gray-200 dark:border-gray-700' : ''}>
-                  <StageIndicator stages={stages} detected={detected} />
+                  <StageIndicator stages={stages} detected={detected} qas={qas} />
                 </div>
               )}
               {streamingText && (

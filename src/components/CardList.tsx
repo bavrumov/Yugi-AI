@@ -74,7 +74,10 @@ export default function CardList({ cards, missing }: DetectedCards) {
         <div className="absolute left-0 right-0 top-full z-20 pt-2">
           <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-4 text-sm shadow-lg">
             <div className="font-semibold text-gray-900 dark:text-gray-100">{open.name}</div>
-            <div className="mb-2 text-xs text-gray-500 dark:text-gray-400">{open.type}</div>
+            <div className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+              {open.type}
+              {open.stats && <> · {open.stats}</>}
+            </div>
             <p className="whitespace-pre-line text-gray-800 dark:text-gray-200">{open.desc}</p>
           </div>
         </div>

@@ -4,17 +4,18 @@ import {
   CARD_EXTRACTION_MODEL,
   CARD_EXTRACTION_PROMPT,
   DEFAULT_CLAUDE_MODEL,
-  JUDGE_SYSTEM_PROMPT_v1_3_1,
+  JUDGE_SYSTEM_PROMPT_v1_6_0,
   MIRRORJADE_RESPONSE,
   PENDULUM_RESPONSE,
   SOLEMN_RESPONSE,
 } from "./constants";
-import { languageInstruction } from "./languages";
+import { languageInstruction, languageReminder } from "./languages";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { expandNicknames, fetchMultipleCards, YGOCard } from "./ygoprodeck";
+import { fetchOfficialQas, OFFICIAL_QA_HEADER, OfficialQa } from "./officialRulings";
 import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
 
-export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_3_1;
+export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_6_0;
 
 // Initialize the AWS Bedrock client
 const bedrockClient = new BedrockRuntimeClient({
@@ -146,15 +147,16 @@ export async function getJudgeRuling(query: string, lang?: string): Promise<stri
     const cardNames = await extractCardNames(question);
 
     // Stage 2: Fetch card text from YGOPRODeck (parallel)
-    const { context: cardContext } = await fetchMultipleCards(cardNames ?? [], question);
+    const { context: cardContext, cards } = await fetchMultipleCards(cardNames ?? [], question);
+    const { context: officialQas } = await fetchOfficialQas(cards);
 
-    // Stage 3: Build augmented system prompt and call Sonnet
+    // Stage 3: Build augmented system prompt and call the ruling model
     const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, languageInstruction(lang)]
+    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, officialQas, languageInstruction(lang)]
       .filter(Boolean)
       .join("\n\n");
 
-    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
+    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, [question, languageReminder(lang)].filter(Boolean).join('\n\n'));
 
     const command = new InvokeModelCommand({
       modelId: modelId,
@@ -181,6 +183,7 @@ export type StreamEvent =
   | { type: 'stage'; stage: string; message: string }
   | { type: 'token'; content: string }
   | { type: 'cards'; cards: YGOCard[]; missing: string[] }
+  | { type: 'qas'; qas: OfficialQa[] }
   | { type: 'complete' }
   | { type: 'error'; message: string };
 
@@ -194,11 +197,12 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
 
   const question = expandNicknames(query);
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT, languageInstruction(lang)].filter(Boolean), question);
+  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT, OFFICIAL_QA_HEADER, languageInstruction(lang)].filter(Boolean), question);
   const cached = await getCachedRuling(cacheKey);
   if (cached) {
     console.log('[judge-stream] cache hit');
     if (cached.cards.length > 0) yield { type: 'cards', cards: cached.cards, missing: [] };
+    if (cached.qas?.length) yield { type: 'qas', qas: cached.qas };
     yield { type: 'token', content: cached.ruling };
     yield { type: 'complete' };
     return;
@@ -218,11 +222,23 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
     if (cards.length > 0 || missing.length > 0) yield { type: 'cards', cards, missing };
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
-    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, languageInstruction(lang)]
+    // Only worth a lookup when two cards can share a Q&A
+    let officialQas = '';
+    let qas: OfficialQa[] = [];
+    if (cards.filter((c) => c.konamiId).length >= 2) {
+      yield { type: 'stage', stage: 'official_qa', message: 'Checking official Q&As...' };
+      ({ context: officialQas, qas } = await fetchOfficialQas(cards));
+      if (qas.length > 0) {
+        console.log('[judge-stream] official Q&As:', qas.map((q) => q.id).join(', '), `(${officialQas.length} chars)`);
+        yield { type: 'qas', qas };
+      }
+    }
+
+    const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, officialQas, languageInstruction(lang)]
       .filter(Boolean)
       .join("\n\n");
 
-    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, question);
+    const payload = prepareModelPayload(modelId, augmentedSystemPrompt, [question, languageReminder(lang)].filter(Boolean).join('\n\n'));
 
     const command = new InvokeModelWithResponseStreamCommand({
       modelId,
@@ -305,7 +321,7 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
     const trustedCards = extractedNames !== null && missing.length === 0 && unmentioned.length === 0;
     if (!trustedCards) console.warn('[judge-stream] not caching, missing:', missing, 'not in question:', unmentioned);
     if (finished && trustedCards && ruling.trim()) {
-      await setCachedRuling(cacheKey, { ruling: ruling.trim(), cards });
+      await setCachedRuling(cacheKey, { ruling: ruling.trim(), cards, ...(qas.length > 0 && { qas }) });
     }
 
     yield { type: 'complete' };

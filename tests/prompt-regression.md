@@ -49,6 +49,10 @@ Question → cards whose text must reach the ruling model. Calls the extraction 
 | Can I Ash Triple Tactics Talent? | Triple Tactics Talent; Ash Blossom & Joyous Spring |
 | Can Ash Blossom negate Maxx C? | Ash Blossom & Joyous Spring; Maxx "C" |
 | Does Solemn Strike stop Apollousa? | Solemn Strike; Apollousa, Bow of the Goddess |
+| Can I Ash Fiend Comedian? | Ash Blossom & Joyous Spring; Fiend Comedian |
+| Can Ash respond to Forbidden Crown? | Ash Blossom & Joyous Spring; Forbidden Crown |
+| If my Pot of Prosperity gets Ashed can I still draw this turn? | Pot of Prosperity; Ash Blossom & Joyous Spring |
+| Is sky striker ace = zero's restriction negated if it gets veilered? | Sky Striker Ace = Zero; Effect Veiler |
 | Does negating the activation of a continuous trap card send it to grave or set it back facedown? | (none) |
 
 ## Lookup
@@ -72,6 +76,7 @@ The rejections matter as much as the matches: a wrong card is worse than no card
 | Sunrise | Can I Ash Sunrise? | Elemental HERO Sunrise |
 | Albaz the Ashen | Albaz the Ashen effect | Albaz the Ashen |
 | Ayers Rock Sunrise | Ayers Rock Sunrise effect | Ayers Rock Sunrise |
+| Sky Striker Ace - Zero | Is sky striker ace = zero's restriction negated if it gets veilered? | Sky Striker Ace = Zero |
 
 ## Cache safeguard
 
@@ -91,10 +96,12 @@ A card the lookup returned → whether the question counts as mentioning it. A r
 | Maxx "C" | Can I use Maxx C? | yes |
 | Evilswarm Castor | imperm vs Evilswarm Castor | yes |
 | Masked HERO Dark Law | Dark Law vs Branded Fusion | yes |
+| Effect Veiler | Is sky striker ace = zero's restriction negated if it gets veilered? | yes |
+| Ash Blossom & Joyous Spring | Will my opponent's primite lordly lode go to graveyard if it gets ashed? | yes |
 
 ## Rulings
 
-Model answers vary, so these are read by a person. Run the dev server with the cache off, or you may be reading an old answer:
+Model answers vary, so these are read by a person. An empty answer or an HTTP error counts as a failure; the app's rate limit (HTTP 429) is waited out and retried. Run the dev server with the cache off, or you may be reading an old answer:
 
 ```bash
 KV_REST_API_URL= KV_REST_API_TOKEN= PORT=3005 npm run dev
@@ -105,8 +112,17 @@ KV_REST_API_URL= KV_REST_API_TOKEN= PORT=3005 npm run dev
 | imperm vs Evilswarm Castor | Castor's extra Normal Summon stays if Imperm is used after a successful summon (GitHub issue #2) |
 | Does Mirrorjade's destruction effect get triggered when Traptrix Pudica's effect banishes it from the field? | Yes, for a Fusion Summoned Mirrorjade removed by the opponent's card; the effect is optional; monsters are destroyed in that End Phase |
 | Dark law vs toon table of contents | The search resolves and the card is added to hand; Masked HERO Dark Law can then banish 1 random card from that hand, and Table of Contents is banished instead of going to the GY |
-| Can Ash Blossom negate Maxx C? | Yes. Ash can be chained to Maxx "C"'s activation because the effect includes drawing (adding from the Deck to the hand), even though the draws only happen later on opponent Special Summons; if negated, no cards are drawn that turn (Yugipedia, Card Rulings: Ash Blossom & Joyous Spring). Also in German, Russian and Spanish with the language set (known to fail in English as of 2026-12-06) |
+| Can Ash Blossom negate Maxx C? | Yes. Ash can be chained to Maxx "C"'s activation because the effect includes drawing (adding from the Deck to the hand), even though the draws only happen later on opponent Special Summons; if negated, no cards are drawn that turn (Yugipedia, Card Rulings: Ash Blossom & Joyous Spring; official Q&A 23793 lists Maxx "C") |
+| Can I Ash TTT? | Yes (Triple Tactics Thrust): its activation always includes adding to the hand, even under Droll & Lock Bird or when the opponent controls no monsters (official Q&A 24162) |
+| Can I Ash Triple Tactics Talent? | Only if "Draw 2" was chosen on activation; the other bullets cannot be Ashed (official Q&A 24163) |
+| Can I Ash Fiend Comedian? | Yes: its effect includes a possible Deck to GY send decided by a coin toss (Reddit r/Yugioh101 threads the user supplied; Ghost Belle works too) |
+| If my Pot of Prosperity gets Ashed can I still draw this turn? | No: its effect was negated, so the "cannot draw by card effects" lock still applies. If the activation had been negated instead (e.g. Solemn Judgment), drawing would be allowed (official Q&A 23378) |
+| Can Ash respond to Forbidden Crown? | No: neither player can activate monster effects in response to its activation (card text); Ash also has nothing to negate there |
+| Can I use Effect Veiler during my opponent's Battle Phase? | No, only during the opponent's Main Phase (card text) |
+| ash blossom vs abyss shark | Yes: Abyss Shark's effect Special Summons itself from the hand and then adds a Fish; Ash negates the whole effect, so it is not Special Summoned either. It does not "trigger when Special Summoned" |
 | Can Baronne negate Pot of Greed? | Yes, it can negate the activation, once while face-up |
+| Will my opponent's primite lordly lode go to graveyard if it gets ashed? | No: it is a Continuous Spell, so with its activation's search negated it stays face-up on the field and its other effects still work; only negating the activation would send it to the GY |
+| Is sky striker ace = zero's restriction negated if it gets veilered? | No: "You can only Special Summon "Sky Striker Ace = Zero(s)" once per turn" and "cannot be used as Link Material" are not effects (Konami database notes for the card), so Veiler does not stop them; Zero still cannot be Link Material while negated. It must not invent an "only Sky Striker monsters" restriction |
 
 ## Languages
 

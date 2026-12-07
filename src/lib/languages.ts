@@ -31,5 +31,13 @@ export function getLanguage(code: unknown): Language | undefined {
 export function languageInstruction(code: unknown): string {
   const language = getLanguage(code);
   if (!language || language.code === DEFAULT_LANGUAGE) return "";
-  return `LANGUAGE: Write the RULING and EXPLANATION in ${language.name}. Keep card names and card text in English exactly as given.`;
+  return `LANGUAGE: The player reads ${language.name} (${language.native}). Write the whole answer in ${language.name}; only the section labels (RULING:, EXPLANATION:), card names and quoted card text stay in English exactly as given.`;
+}
+
+// Repeated at the end of the player's message: DeepSeek R1 follows the user turn more
+// closely than the system prompt, and Japanese answers often came back in English.
+export function languageReminder(code: unknown): string {
+  const language = getLanguage(code);
+  if (!language || language.code === DEFAULT_LANGUAGE) return "";
+  return `(Answer in ${language.name}.)`;
 }
