@@ -19,6 +19,7 @@ No account. No setup. Just rulings.
 - **Rate limiting** — server-side, IP-based sliding-window limiter (10 requests/60s) backed by Upstash Redis, enforced on both ruling endpoints regardless of how they're called
 - **See the cards used** — the names of the detected cards appear with the ruling; hover or tap one to read its official text
 - **Dark / light mode** — theme toggle with system preference detection
+- **Language picker** — page text in 11 languages; rulings are written in the chosen language
 - **No account required** — open the app and start asking
 
 ---
@@ -240,7 +241,7 @@ src/
 │   │   └── judge-stream/     # POST /api/judge-stream — SSE streaming endpoint used by the live UI
 │   ├── calculator/           # Opening Hand Calculator page
 │   ├── judge/                # Judge ruling page
-│   ├── sitemap.xml/          # Dynamic sitemap route
+│   ├── sitemap.ts            # Sitemap (home and calculator; /judge is blocked in robots.txt)
 │   └── page.tsx              # Landing page
 ├── components/
 │   ├── CardList              # Detected card names with a hover/tap card-text preview

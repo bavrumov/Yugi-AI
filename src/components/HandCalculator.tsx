@@ -199,7 +199,7 @@ export default function HandCalculator() {
           Opening Hand Calculator
         </h1>
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 tracking-wide">
-          Hypergeometric probability — starters &amp; bricks in your opening hand
+          Yu-Gi-Oh! hypergeometric probability — starters &amp; bricks in your opening hand
         </p>
       </header>
 
