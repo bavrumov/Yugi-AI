@@ -12,7 +12,7 @@ import {
 import { languageInstruction, languageReminder } from "./languages";
 import { getCachedRuling, rulingCacheKey, setCachedRuling } from "./cache";
 import { expandNicknames, fetchMultipleCards, YGOCard } from "./ygoprodeck";
-import { fetchOfficialQas, OFFICIAL_QA_HEADER, OfficialQa } from "./officialRulings";
+import { fetchOfficialQas, OFFICIAL_NOTES_HEADER, OFFICIAL_QA_HEADER, OfficialQa } from "./officialRulings";
 import { isClaudeModel, isDeepseekModel, isGeminiModel, normalizeQuestion } from "./util";
 
 export const JUDGE_SYSTEM_PROMPT = JUDGE_SYSTEM_PROMPT_v1_6_0;
@@ -197,7 +197,7 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
 
   const question = expandNicknames(query);
   const modelId = process.env.AI_MODEL || DEFAULT_CLAUDE_MODEL;
-  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT, OFFICIAL_QA_HEADER, languageInstruction(lang)].filter(Boolean), question);
+  const cacheKey = rulingCacheKey(modelId, [JUDGE_SYSTEM_PROMPT, CARD_EXTRACTION_PROMPT, OFFICIAL_NOTES_HEADER, OFFICIAL_QA_HEADER, languageInstruction(lang)].filter(Boolean), question);
   const cached = await getCachedRuling(cacheKey);
   if (cached) {
     console.log('[judge-stream] cache hit');
@@ -222,16 +222,17 @@ export async function* streamJudgeRuling(query: string, lang?: string): AsyncGen
     if (cards.length > 0 || missing.length > 0) yield { type: 'cards', cards, missing };
     yield { type: 'stage', stage: 'fetch_cards', message: 'Fetching official card text...' };
 
-    // Only worth a lookup when two cards can share a Q&A
+    // Card notes need one card with a Konami id; Q&As need two (handled in the lookup)
     let officialQas = '';
     let qas: OfficialQa[] = [];
-    if (cards.filter((c) => c.konamiId).length >= 2) {
-      yield { type: 'stage', stage: 'official_qa', message: 'Checking official Q&As...' };
+    if (cards.some((c) => c.konamiId)) {
+      yield { type: 'stage', stage: 'official_qa', message: 'Checking official rulings...' };
       ({ context: officialQas, qas } = await fetchOfficialQas(cards));
       if (qas.length > 0) {
-        console.log('[judge-stream] official Q&As:', qas.map((q) => q.id).join(', '), `(${officialQas.length} chars)`);
+        console.log('[judge-stream] official Q&As:', qas.map((q) => q.id).join(', '));
         yield { type: 'qas', qas };
       }
+      if (officialQas) console.log('[judge-stream] official notes + Q&A chars:', officialQas.length);
     }
 
     const augmentedSystemPrompt = [JUDGE_SYSTEM_PROMPT, cardContext, officialQas, languageInstruction(lang)]
