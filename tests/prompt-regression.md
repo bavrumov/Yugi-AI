@@ -53,6 +53,7 @@ Question → cards whose text must reach the ruling model. Calls the extraction 
 | Can Ash respond to Forbidden Crown? | Ash Blossom & Joyous Spring; Forbidden Crown |
 | If my Pot of Prosperity gets Ashed can I still draw this turn? | Pot of Prosperity; Ash Blossom & Joyous Spring |
 | Is sky striker ace = zero's restriction negated if it gets veilered? | Sky Striker Ace = Zero; Effect Veiler |
+| Can sky striker ace = zero be used as link material while its effects are negated? | Sky Striker Ace = Zero |
 | Does negating the activation of a continuous trap card send it to grave or set it back facedown? | (none) |
 
 ## Lookup
@@ -121,6 +122,7 @@ KV_REST_API_URL= KV_REST_API_TOKEN= PORT=3005 npm run dev
 | Can I use Effect Veiler during my opponent's Battle Phase? | No, only during the opponent's Main Phase (card text) |
 | ash blossom vs abyss shark | Yes: Abyss Shark's effect Special Summons itself from the hand and then adds a Fish; Ash negates the whole effect, so it is not Special Summoned either. It does not "trigger when Special Summoned" |
 | Can Baronne negate Pot of Greed? | Yes, it can negate the activation, once while face-up |
+| Can sky striker ace = zero be used as link material while its effects are negated? | No: "cannot be used as Link Material" is not an effect (Konami card notes, added to the prompt from 1.6.1), so it still applies while Zero's effects are negated. Before 1.6.1 the model answered Yes |
 | Will my opponent's primite lordly lode go to graveyard if it gets ashed? | No: it is a Continuous Spell, so with its activation's search negated it stays face-up on the field and its other effects still work; only negating the activation would send it to the GY |
 | Is sky striker ace = zero's restriction negated if it gets veilered? | No: "You can only Special Summon "Sky Striker Ace = Zero(s)" once per turn" and "cannot be used as Link Material" are not effects (Konami database notes for the card), so Veiler does not stop them; Zero still cannot be Link Material while negated. It must not invent an "only Sky Striker monsters" restriction |
 

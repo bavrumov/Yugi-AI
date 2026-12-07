@@ -25,7 +25,7 @@ Every ruling query goes through two Bedrock calls before the final response:
 
 2. **Card context fetch** — `fetchMultipleCardTexts(cardNames)` hits the YGOPRODeck API (`https://db.ygoprodeck.com/api/v7/cardinfo.php`) for each card name. Falls back to a fuzzy `fname=` search if exact match fails, then to the name's first word, accepted only if the player typed it and exactly one card matches and starts with it. Returns a formatted string injected into the main system prompt.
 
-2b. **Official Q&As** — when two or more found cards have a Konami id (YGOPRODeck `misc=yes`), `fetchOfficialQas` in `src/lib/officialRulings.ts` adds up to 3 Konami Q&As that mention them, from db.ygoresources.com. Responses are trimmed and cached in Redis for a day, as their API asks; the lookup has a 3 s budget and adds nothing if it fails. Shown to the user as the "Checking official Q&As" step.
+2b. **Official rulings** — for found cards with a Konami id (YGOPRODeck `misc=yes`), `fetchOfficialQas` in `src/lib/officialRulings.ts` adds each card's official database notes (English, plus Japanese 【】 headings) and, with two or more cards, up to 3 Konami Q&As that mention them, from db.ygoresources.com. Responses are trimmed and cached in Redis for a day, as their API asks; the lookup has a 3 s budget and adds nothing if it fails. Shown to the user as the "Checking official rulings" step.
 
 3. **Ruling (main model)** — `getJudgeRuling(query)` calls the model set by `AI_MODEL` with the augmented system prompt and returns the text response.
 

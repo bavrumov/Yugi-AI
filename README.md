@@ -10,7 +10,7 @@ No account. No setup. Just rulings.
 
 - **Judge-quality rulings** — powered by DeepSeek R1 via AWS Bedrock, a reasoning model that thinks through chain interactions, timing windows, and PSCT before answering
 - **Grounded rulings** — the pipeline first extracts card names from your query (Claude Haiku 4.5), fetches their official text and full card type (e.g. "Continuous Spell", "Level 3 FIRE Zombie") from YGOPRODeck, then injects it into the ruling prompt so the model reasons over ground truth, not recalled training data
-- **Official Konami Q&As** — when a question names two or more cards, Konami's official Q&As that mention them are looked up on [db.ygoresources.com](https://db.ygoresources.com) and given to the model; each one used appears as a link under the progress steps (see [How a ruling is made](#how-a-ruling-is-made))
+- **Official Konami rulings** — from [db.ygoresources.com](https://db.ygoresources.com), the model gets the Konami database's notes on how each found card's effects are treated (e.g. "This is not treated as an effect"), and, when a question names two or more cards, the official Q&As that mention them; each Q&A used appears as a link under the progress steps (see [How a ruling is made](#how-a-ruling-is-made))
 - **Opening Hand Calculator** — hypergeometric probability calculator for deck building; shows starter open rates, brick-avoidance odds, the "Golden Zone" (≥85% open rate) and "Danger Zone" thresholds across 40–60 card decks for going-first and going-second hands
 - **Player shorthand understood** — ask about "Ash", "Imperm", "D-Shifter", or any other common nickname; the model knows what you mean
 - **Multi-model support** — runs on DeepSeek R1 (production), Claude Sonnet, or Gemini via AWS Bedrock; switch models via a single env var
@@ -91,19 +91,20 @@ question ──► cache (Upstash) ──hit──► answer
    ▼
 1. Card names        Claude Haiku 4.5 reads the question and returns card names
 2. Card text         YGOPRODeck: text, card type, monster stats, Konami id
-3. Official Q&As     db.ygoresources.com: Q&As that 2+ of the cards share (only when 2+ cards were found)
-4. Ruling            DeepSeek R1 with the system prompt + card text + Q&As (+ language line)
+3. Official rulings  db.ygoresources.com: each card's official notes, plus Q&As that 2+ of the cards share
+4. Ruling            DeepSeek R1 with the system prompt + card text + notes + Q&As (+ language line)
    │
    ▼
 streamed answer ──► cache for 1 day (if it qualifies)
 ```
 
-**Step 3 in detail** (`src/lib/officialRulings.ts`, added in 1.6.0):
+**Step 3 in detail** (`src/lib/officialRulings.ts`; Q&As added in 1.6.0, card notes in 1.6.1):
 
-- Each card's record on ygoresources lists the Q&As that mention it. The Q&As listed by two or more of the asked cards are the official answers about those cards together.
+- **Card notes**, for every found card: the Konami database's notes on each effect ("This effect is the effect of this card's Card Activation", "This is not treated as an effect"). English lines are kept. Many headings are Japanese only; a Japanese heading (in 【】, quoting the card text the note is about) is kept when English lines follow it, so "This is not treated as an effect." still says what it refers to. Japanese-only note lines are dropped (Japanese costs about one token per character). Capped at about 150 tokens per card.
+- **Q&As**, when 2+ cards were found: each card's record on ygoresources lists the Q&As that mention it. The Q&As listed by two or more of the asked cards are the official answers about those cards together.
 - Up to 3 English Q&As are added (about 150–600 tokens). Long "this also applies to" lists are cut down to the lines that name an asked card, and Konami ids in the text are replaced with card names.
 - Japanese-only Q&As are skipped.
-- Every response is trimmed and cached in Upstash for a day, as the ygoresources API asks. The whole step has a 3-second budget; if the API is slow or down, the ruling goes ahead without Q&As.
+- Every response is trimmed and cached in Upstash for a day, as the ygoresources API asks. The whole step has a 3-second budget (each request 2 seconds); if the API is slow or down, the ruling goes ahead without notes or Q&As.
 - The prompt tells the model the Q&As outrank its general rules, but may describe a different situation.
 - The Q&As used are sent to the page as links (`db.ygoresources.com/qa#<id>`), and are stored with a cached answer so a repeat shows them too.
 
@@ -125,96 +126,22 @@ Claude Haiku 4.5 is always used for card name extraction regardless of the `AI_M
 
 ---
 
-## Cost Per Ruling (CPR) Analysis
+## Cost per ruling
 
-Every ruling query triggers two Bedrock calls: one Haiku 4.5 call for card name extraction, and one DeepSeek R1 call for the ruling itself. The following figures are derived from real AWS billing data and CloudWatch invocation logs (May 2026, 28 rulings).
+A ruling costs about **0.7–1 cent**. Measured from AWS billing, May–November 2026: 277 rulings for $2.39 in total, **$0.0086 per ruling** on average.
 
-### Model pricing (AWS Bedrock cross-region inference profile)
-
-| Model | Input | Output |
-|---|---|---|
-| DeepSeek R1 | $1.35 / 1M tokens | $5.40 / 1M tokens |
-| Claude Haiku 4.5 | ~$1.10 / 1M tokens | ~$5.50 / 1M tokens |
-
-### Average tokens per ruling
-
-| Stage | Model | Avg Input Tokens | Avg Output Tokens | Avg Total |
-|---|---|---|---|---|
-| Card extraction | Haiku 4.5 | 312 | 22 | 334 |
-| Ruling | DeepSeek R1 | 1,070 | 969 | 2,039 |
-| **Per ruling total** | | **1,382** | **991** | **2,373** |
-
-The R1 output token count includes internal `<think>` reasoning tokens before the final answer — these are billed but not shown to the user.
-
-### Input token composition (DeepSeek R1 calls)
-
-The 1,070 average input tokens are not the user's question — they are overwhelmingly overhead:
-
-| Component | Tokens | % of input | Notes |
-|---|---|---|---|
-| System prompt (fixed) | ~942 | ~88% | Judge persona, ruling principles, PSCT edge cases, response format |
-| Card context (variable) | ~96 | ~9% | Official card text fetched from YGOPRODeck per card mentioned; range 0–220 tokens (0–3 cards) |
-| User query | ~32 | ~3% | Avg 129 chars; range 65–227 chars across observed queries |
-
-**System prompt to user query ratio: ~29:1.** The user's question accounts for roughly 3 cents of every dollar spent on input tokens. The fixed system prompt is the dominant cost driver and is identical on every single call.
-
-### Per-ruling cost breakdown
-
-| Stage | Input cost | Output cost | Subtotal |
-|---|---|---|---|
-| Haiku 4.5 (extraction) | 312 × $1.10/M = $0.000343 | 22 × $5.50/M = $0.000121 | **$0.000464** |
-| DeepSeek R1 (ruling) | 1,070 × $1.35/M = $0.001445 | 969 × $5.40/M = $0.005233 | **$0.006678** |
-| **Total CPR** | | | **~$0.0071** |
-
-### Scale projections
+- Each new ruling makes two Bedrock calls: Claude Haiku 4.5 reads the card names (~5% of the cost), and DeepSeek R1 writes the ruling (~95%).
+- Most of R1's cost is output, including its hidden reasoning, so hard multi-card chain questions cost the most (single rulings have reached 5,500 output tokens).
+- Cached repeats and the four canned answers cost nothing.
+- 1.6.0 and 1.6.1 add official rulings and a longer system prompt: about +560 input tokens on a typical ruling, an estimated **+0.08¢** (worst case about +0.2¢).
 
 | Monthly rulings | Estimated monthly cost |
 |---|---|
-| 28 (current) | ~$0.20 |
-| 500 | ~$3.55 |
-| 5,000 | ~$35.50 |
-| 14,000 | ~$99.40 |
+| 100 | ~$0.90 |
+| 1,000 | ~$9 |
+| 10,000 | ~$90 |
 
-At current traffic the app costs less than a quarter per day.
-
-### Note on prompt caching
-
-Anthropic's Claude models on Bedrock support prompt caching — repeated identical prompt prefixes are stored server-side and re-read at ~10% of the normal input token cost. Since the system prompt is 88% of every R1 input call and is identical on every request, caching it would cut input costs significantly. However, **DeepSeek R1 on Bedrock does not support prompt caching** — it is an Anthropic-only feature. Switching to Claude Haiku 4.5 for rulings and enabling caching would reduce per-ruling cost to ~$0.0042, but at the expense of R1's superior chain-of-thought reasoning quality. DeepSeek R1 remains the production model.
-
-### Estimate for 1.6.0 (napkin math)
-
-1.6.0 adds input tokens only. Measured against August's average R1 input of 1,151 tokens:
-
-| Change | Extra input tokens | When |
-|---|---|---|
-| Longer system prompt (Ash "includes" rule, Quick Effect windows, activation vs effect negation, Continuous Spells) | ~+315 (945 → 1,260) | Every ruling |
-| Card type and monster stats in the card text | ~+10 per monster | Every ruling with monsters |
-| Official Q&As | ~150–600, about 250 typical | Only when 2+ cards share a Q&A (5 of the 11 two-card test questions did) |
-| Language reminder | ~6 | Non-English only |
-
-Typical new R1 input: about 1,151 + 315 + 20 + ~100 (Q&A, averaged over all rulings) ≈ **1,590 tokens**, so +440 × $1.35/M ≈ **+$0.0006 per ruling**. CPR goes from about $0.0070 to about **$0.0076**. The worst case, with a full Q&A block, is about $0.0085. Output tokens are assumed unchanged. Check the real figure with the monthly billing method below once 1.6.0 has run for a while.
-
-### Multi-month actuals (May, July, August 2026)
-
-CPR here is measured directly from AWS billing (total Bedrock + tax for the month ÷ ruling count from CloudWatch), which is the ground truth figure — it captures both the Haiku and DeepSeek stages plus tax without relying on averaged token estimates.
-
-| Month | Rulings | Total AWS cost | **CPR (billing-derived)** |
-|---|---|---|---|
-| May | 28 | ~$0.20 | ~$0.0071 |
-| July | 70 | $0.7008 | **$0.0100** |
-| August | 30 | $0.2100 | **$0.0070** |
-
-> **Methodology note:** the production UI calls `/api/judge-stream`, which issues Bedrock's `InvokeModelWithResponseStreamCommand` — logged under `operation = "InvokeModelWithResponseStream"`, not `"InvokeModel"`. CloudWatch Insights queries that filter on `InvokeModel` alone will silently miss most real rulings (in August, only 2 of 30 rulings were non-streaming — a query scoped to `InvokeModel` would have overstated CPR by ~15×). Always match both operations when querying `yugiai-judge`.
-
-**Average tokens per ruling, by month:**
-
-| Month | Haiku in / out | DeepSeek in / out | Total tokens/ruling |
-|---|---|---|---|
-| May | 312 / 22 | 1,070 / 969 | 2,373 |
-| July | 372 / 25 | 1,219 / 1,315 | 2,931 |
-| August | 329 / 15 | 1,151 / 864 | 2,359 |
-
-July's CPR spike over May/August tracks directly to DeepSeek output tokens: a cluster of complex OCG chain-timing questions (organic traffic, largely in Chinese — see the app's CloudWatch logs for `modelId like "deepseek"`) drove individual rulings as high as 4,600 output tokens, well above the ~900–1,300 token norm, since R1's chain-of-thought reasoning scales with how many chain links and interactions it has to work through.
+Token breakdowns, pricing, month-by-month actuals and the 1.6.x estimates are in [docs/cost-analysis.md](./docs/cost-analysis.md).
 
 ---
 
@@ -257,9 +184,9 @@ The app uses one Upstash Redis database for three things. Nothing else is writte
 |---|---|---|---|---|
 | Rate limit counters (`src/lib/ratelimit.ts`) | `yugiai:judge:<IP address>:<time window>` | Request count | Each request to either ruling endpoint | About 2 minutes |
 | Cached rulings (`src/lib/cache.ts`) | `yugiai:ruling:v3:<hash>` | Answer text, the cards it used and the official Q&As shown with it | A streamed ruling finishes and qualifies (below) | 1 day |
-| Official Q&A data (`src/lib/officialRulings.ts`) | `yugiai:ygores:v1:card:<Konami id>`, `yugiai:ygores:v1:qa:<Q&A id>` | A card's English name and list of Q&A ids; a Q&A's English question and answer | A question names 2+ cards with Konami ids | 1 day |
+| Official rulings data (`src/lib/officialRulings.ts`) | `yugiai:ygores:v2:card:<Konami id>`, `yugiai:ygores:v2:qa:<Q&A id>` | A card's English name, official notes and list of Q&A ids; a Q&A's English question and answer | A question names a card with a Konami id | 1 day |
 
-The ruling hash covers the model ID, the ruling and card-extraction prompts, the official Q&A header, the language line, and the question (capitals and extra spaces ignored; punctuation counts), so changing the model or either prompt stops old answers from being served. The question itself is not stored, though an answer may restate it.
+The ruling hash covers the model ID, the ruling and card-extraction prompts, the official notes and Q&A headers, the language line, and the question (capitals and extra spaces ignored; punctuation counts), so changing the model or either prompt stops old answers from being served. The question itself is not stored, though an answer may restate it.
 
 A ruling is cached only when:
 
@@ -295,7 +222,7 @@ src/
 │   ├── JudgeContent          # Reads ?q= param, opens the SSE connection to /api/judge-stream, renders response
 │   ├── MillenniumBackground  # Decorative rotating Millennium Item background art
 │   ├── QueryForm             # Shared ruling input form (client-side submit cooldown only — see note below)
-│   ├── StageIndicator        # Shows pipeline stage progress (parse/extract/fetch/official Q&A/reason/generate) while streaming
+│   ├── StageIndicator        # Shows pipeline stage progress (parse/extract/fetch/official rulings/reason/generate) while streaming
 │   ├── ThemeProviderWrapper  # next-themes provider wrapper (system/dark/light)
 │   └── ThemeToggle           # Dark/light mode switch
 └── lib/
@@ -303,7 +230,7 @@ src/
     ├── cache.ts              # 1-day exact-match ruling cache (Upstash)
     ├── constants.ts          # System prompts (v0–v1_6_0), card extraction prompt, canned responses
     ├── languages.ts          # Language list, prompt line and reminder for the language picker
-    ├── officialRulings.ts    # Official Konami Q&A lookup (db.ygoresources.com), cached in Upstash
+    ├── officialRulings.ts    # Official Konami card notes and Q&As (db.ygoresources.com), cached in Upstash
     ├── ratelimit.ts          # Per-IP rate limiter (Upstash)
     ├── redis.ts              # Shared Upstash client
     ├── renderWithBold.tsx    # Renders **bold** markdown segments as JSX in ruling text
