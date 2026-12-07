@@ -1,5 +1,7 @@
 # CLAUDE.md — YugiAI
 
+@AGENTS.md
+
 ## Project overview
 
 YugiAI is a Next.js 16 (App Router) application that provides AI-powered Yu-Gi-Oh! TCG rulings and deck-building analytics. It has two main features:
