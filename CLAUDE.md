@@ -17,7 +17,7 @@ YugiAI is a Next.js 16 (App Router) application that provides AI-powered Yu-Gi-O
 
 Nicknames the extractor can't read (e.g. "Dark Law") are first spelled out in the question by `expandNicknames` in `src/lib/ygoprodeck.ts`, which costs no prompt tokens.
 
-The language picker sends `lang`; `languageInstruction` in `src/lib/languages.ts` adds one line to the end of the ruling system prompt (nothing for English) and is part of the cache key. `languageReminder` adds "(Answer in …)" to the end of the question, because R1 follows the user turn more closely. Extraction never sees it. Canned answers stay English.
+The language picker sends `lang`; `languageInstruction` in `src/lib/languages.ts` adds one line to the end of the ruling system prompt (nothing for English) and is part of the cache key. `languageReminder` adds "(Answer in …)" to the end of the question, because R1 follows the user turn more closely. Extraction never sees it. The four example answers are stored in every language in `src/lib/canned/` (one file per language, `en.ts` is the source); add a file there when adding a language.
 
 Page text is translated from the hard-coded dictionary in `src/lib/translations.ts` (English fallback per key); use `useT()` in client components or `<T k="..." />` in server ones. The examples, calculator page and rulings are not part of it. `npm run dev:mobile` lets a phone on the same Wi-Fi load the dev server (sets `DEV_ORIGINS` to this Mac's IP).
 
@@ -31,7 +31,7 @@ Every ruling query goes through two Bedrock calls before the final response:
 
 3. **Ruling (main model)** — `getJudgeRuling(query)` calls the model set by `AI_MODEL` with the augmented system prompt and returns the text response.
 
-The four predefined queries (Pendulum Summon, Ash vs Called by, Solemn Strike, Mirrorjade) skip both Bedrock calls entirely and return constant strings from `constants.ts`.
+The four predefined queries (Pendulum Summon, Ash vs Called by, Solemn Strike, Mirrorjade) skip every model and API call. `src/lib/canned/index.ts` holds their answers and the cards and Q&As the pipeline would find; `streamJudgeRuling` replays the usual steps (card and Q&A pills included) with short pauses, then streams the stored text.
 
 ### Dev vs. Prod mode
 
@@ -75,7 +75,8 @@ Model selection is controlled by the `AI_MODEL` environment variable. Detection 
 | File | Purpose |
 |---|---|
 | `src/lib/ai.ts` | Bedrock client, two-stage pipeline, model payload/response helpers |
-| `src/lib/constants.ts` | System prompts (v0–v2 + chain-of-thought variant), card extraction prompt, predefined responses |
+| `src/lib/constants.ts` | System prompts (v0–v2 + chain-of-thought variant), card extraction prompt |
+| `src/lib/canned/` | The four example answers, one file per language, plus their static cards and Q&As |
 | `src/lib/util.ts` | Input sanitisation, profanity filter, model detection (`isClaudeModel` etc.), env helpers |
 | `src/lib/ygoprodeck.ts` | YGOPRODeck API client (`fetchCardText`, `fetchMultipleCardTexts`) |
 | `src/app/api/judge/route.ts` | POST handler — routes to real or dummy ruling based on `ENV` |

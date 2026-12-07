@@ -26,7 +26,8 @@ export async function POST(request: NextRequest) {
     }
     
     // Use the dummy endpoint for local development and testing
-    const response = isProdEnv() ? await getJudgeRuling(query, typeof lang === 'string' ? lang : undefined) : await getDummyJudgeRuling(query);
+    const language = typeof lang === 'string' ? lang : undefined;
+    const response = isProdEnv() ? await getJudgeRuling(query, language) : await getDummyJudgeRuling(query, language);
 
     return NextResponse.json({ response });
   } catch (error) {
