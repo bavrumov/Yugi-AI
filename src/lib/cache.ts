@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { redis } from "./redis";
 import type { YGOCard } from "./ygoprodeck";
+import type { OfficialQa } from "./officialRulings";
 
 const TTL_SECONDS = 60 * 60 * 24; // 1 day
 const PREFIX = "yugiai:ruling:v3:"; // bump to retire every cached answer
@@ -9,6 +10,7 @@ const PREFIX = "yugiai:ruling:v3:"; // bump to retire every cached answer
 export interface CachedRuling {
   ruling: string;
   cards: YGOCard[];
+  qas?: OfficialQa[];
 }
 
 // Exact-match only. Model and prompts are part of the key, so changing any of them

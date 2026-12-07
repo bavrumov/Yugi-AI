@@ -2,6 +2,8 @@
 
 import { Fragment } from 'react';
 import CardList, { DetectedCards } from '@/components/CardList';
+import QaLinks from '@/components/QaLinks';
+import type { OfficialQa } from '@/lib/officialRulings';
 import { useT } from '@/components/LanguageProvider';
 import type { TranslationKey } from '@/lib/translations';
 
@@ -14,16 +16,18 @@ export interface Stage {
 interface StageIndicatorProps {
   stages: Stage[];
   detected?: DetectedCards | null;
+  qas?: OfficialQa[];
 }
 
 const STAGE_KEYS: Record<string, TranslationKey> = {
   parse_query: 'stageParse',
   fetch_cards: 'stageFetch',
+  official_qa: 'stageOfficialQa',
   reasoning: 'stageReasoning',
   generate: 'stageGenerate',
 };
 
-export default function StageIndicator({ stages, detected }: StageIndicatorProps) {
+export default function StageIndicator({ stages, detected, qas }: StageIndicatorProps) {
   const t = useT();
 
   // The server sends English; the step id picks the translation. Unknown ids keep the server text.
@@ -57,6 +61,11 @@ export default function StageIndicator({ stages, detected }: StageIndicatorProps
           {stage.id === 'extract_cards' && detected && (
             <div className="pl-5">
               <CardList {...detected} />
+            </div>
+          )}
+          {stage.id === 'official_qa' && qas && qas.length > 0 && (
+            <div className="pl-5">
+              <QaLinks qas={qas} />
             </div>
           )}
         </Fragment>
